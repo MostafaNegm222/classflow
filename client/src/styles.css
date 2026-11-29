@@ -1,26 +1,125 @@
+/* ClassFlow global theme: dark canvas with animated aurora accents. */
+
+:root {
+  --bg: #0b1023;
+  --bg-soft: #111736;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-border: rgba(255, 255, 255, 0.12);
+  --text: #eef1ff;
+  --muted: #9aa3c7;
+  --accent: #8b5cf6;
+  --accent-2: #22d3ee;
+  --accent-3: #f472b6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, sans-serif;
-  color: #1f2933;
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(1200px 800px at 85% -10%, rgba(139, 92, 246, 0.28), transparent 60%),
+    radial-gradient(1000px 700px at -10% 30%, rgba(34, 211, 238, 0.18), transparent 60%),
+    radial-gradient(900px 600px at 60% 110%, rgba(244, 114, 182, 0.16), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  min-height: 100vh;
 }
 
-.topbar {
-  background: #1a56db;
-  padding: 0.75rem 1.5rem;
+/* Floating aurora blobs, rendered behind the content. */
+.aurora {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
 }
 
-.topbar h1 {
-  margin: 0;
-  font-size: 1.25rem;
+.aurora span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.35;
+  animation: drift 26s ease-in-out infinite alternate;
 }
 
-.topbar a {
-  color: #fff;
-  text-decoration: none;
+.aurora span:nth-child(1) {
+  width: 420px;
+  height: 420px;
+  left: 6%;
+  top: 12%;
+  background: var(--accent);
 }
 
-.content {
-  max-width: 720px;
-  margin: 1.5rem auto;
-  padding: 0 1rem;
+.aurora span:nth-child(2) {
+  width: 340px;
+  height: 340px;
+  right: 8%;
+  top: 45%;
+  background: var(--accent-2);
+  animation-delay: -8s;
+  animation-duration: 32s;
+}
+
+.aurora span:nth-child(3) {
+  width: 300px;
+  height: 300px;
+  left: 35%;
+  bottom: -8%;
+  background: var(--accent-3);
+  animation-delay: -16s;
+  animation-duration: 38s;
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(60px, -50px, 0) scale(1.15);
+  }
+}
+
+/* Entrance animation shared by hero, cards and question blocks. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise-in {
+  animation: rise-in 0.6s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+
+a {
+  color: var(--accent-2);
+}
+
+/* Respect users who prefer minimal motion. */
+@media (prefers-reduced-motion: reduce) {
+  .aurora span,
+  .rise-in {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
