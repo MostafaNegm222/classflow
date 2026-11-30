@@ -4,7 +4,15 @@
     <span class="brand-mark" aria-hidden="true">CF</span>
     <h1>ClassFlow</h1>
   </a>
-  <p class="tagline">Quizzes that flow with your class</p>
+  <nav class="nav">
+    @if (auth.user(); as u) {
+      <span class="user-chip" [title]="u.email">{{ u.name }}</span>
+      <button type="button" class="nav-link" (click)="logout()">Log out</button>
+    } @else {
+      <a class="nav-link" routerLink="/login">Log in</a>
+      <a class="nav-cta" routerLink="/signup">Sign up</a>
+    }
+  </nav>
 </header>
 <main class="content">
   <router-outlet />
