@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
+import { AuthService } from './auth';
 
 
 @Component({
@@ -9,5 +10,9 @@ import { RouterLink, RouterOutlet } from '@angular/router';
   templateUrl: './app.html',
 })
 export class App {
-  protected readonly title = signal('ClassFlow');
+  protected readonly auth = inject(AuthService);
+
+  protected logout(): void {
+    this.auth.logout();
+  }
 }
