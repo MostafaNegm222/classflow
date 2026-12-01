@@ -70,4 +70,22 @@ describe("protect", () => {
     expect(next).toHaveBeenCalled();
     expect(req.user).toBe(user);
   });
+
+  test("rejects a token issued before the last password reset", async () => {
+    const old = jwt.sign({ id: "u1", role: "trainee", tv: 0 }, secret);
+    User.findById.mockResolvedValue({ _id: "u1", tokenVersion: 1 });
+    const r = res();
+    const next = jest.fn();
+    await protect({ headers: { authorization: `Bearer ${old}` } }, r, next);
+    expect(r.statusCode).toBe(401);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  test("accepts a token whose version matches", async () => {
+    const t = jwt.sign({ id: "u1", role: "trainee", tv: 1 }, secret);
+    User.findById.mockResolvedValue({ _id: "u1", tokenVersion: 1 });
+    const next = jest.fn();
+    await protect({ headers: { authorization: `Bearer ${t}` } }, res(), next);
+    expect(next).toHaveBeenCalled();
+  });
 });
