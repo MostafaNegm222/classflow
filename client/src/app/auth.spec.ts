@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { AuthResponse, AuthService } from './auth';
+import { AuthResponse, SignupResult, AuthService } from './auth';
 
 const demoResponse: AuthResponse = {
   token: 'tok123',
@@ -32,8 +32,8 @@ describe('AuthService', () => {
     expect(service.token()).toBeNull();
   });
 
-  it('signup posts to the API and stores the session', () => {
-    let result: AuthResponse | undefined;
+  it('signup posts to the API and does NOT start a session until the email is confirmed', () => {
+    let result: SignupResult | undefined;
     service
       .signup({ name: 'Demo User', email: 'demo@example.com', password: 'secret1', role: 'trainee' })
       .subscribe((res) => (result = res));
@@ -45,13 +45,18 @@ describe('AuthService', () => {
       password: 'secret1',
       role: 'trainee',
     });
-    req.flush(demoResponse);
+    req.flush({ needsVerification: true, email: 'demo@example.com', message: 'Check your email' });
 
-    expect(result?.token).toBe('tok123');
-    expect(service.user()?.name).toBe('Demo User');
-    expect(service.loggedIn()).toBe(true);
-    expect(service.token()).toBe('tok123');
-    expect(localStorage.getItem('classflow_token')).toBe('tok123');
+    expect(result?.needsVerification).toBe(true);
+    expect(service.loggedIn()).toBe(false);
+    expect(localStorage.getItem('classflow_token')).toBeNull();
+  });
+
+  it('resendLink posts the email to the public endpoint', () => {
+    service.resendLink('demo@example.com').subscribe();
+    const req = http.expectOne((r) => r.url.endsWith('/auth/resend-link'));
+    expect(req.request.body).toEqual({ email: 'demo@example.com' });
+    req.flush({ message: 'ok' });
   });
 
   it('login posts to the API and stores the session', () => {
