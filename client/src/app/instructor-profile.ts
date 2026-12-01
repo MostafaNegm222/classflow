@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, InstructorProfile, Quiz } from './api';
+import { AuthService } from './auth';
 
 @Component({
   selector: 'app-instructor-profile',
@@ -11,7 +12,32 @@ import { ApiService, InstructorProfile, Quiz } from './api';
       <p class="state">Loading profile...</p>
     } @else if (profile(); as p) {
       <header class="head rise-in">
-        <h2>{{ p.user?.name || 'Instructor' }}</h2>
+        <div class="id-row">
+          @if (p.avatarUrl) {
+            <img class="avatar" [src]="p.avatarUrl" [alt]="'Photo of ' + (p.user?.name || 'the instructor')" />
+          } @else {
+            <span class="avatar placeholder" aria-hidden="true">{{ (p.user?.name || 'I').charAt(0).toUpperCase() }}</span>
+          }
+          <div>
+            <h2>{{ p.user?.name || 'Instructor' }}</h2>
+            @if (canFollow()) {
+              <div class="follow-row">
+                <button type="button" class="follow-btn" [class.on]="following()" [disabled]="followBusy()" (click)="toggleFollow()">
+                  {{ following() ? 'Following' : 'Follow' }}
+                </button>
+                <span class="followers">{{ followers() }} {{ followers() === 1 ? 'follower' : 'followers' }}</span>
+              </div>
+              @if (following()) {
+                <p class="follow-note">You will be notified when this instructor publishes a new quiz.</p>
+              }
+            } @else if (!auth.loggedIn()) {
+              <p class="follow-note"><a routerLink="/login">Log in</a> to follow and get notified about new quizzes.</p>
+            }
+            @if (followError()) {
+              <p class="follow-note err" role="alert">{{ followError() }}</p>
+            }
+          </div>
+        </div>
         @if (p.headline) {
           <p class="headline">{{ p.headline }}</p>
         }
@@ -48,6 +74,77 @@ import { ApiService, InstructorProfile, Quiz } from './api';
     }
   `,
   styles: `
+    .id-row {
+      display: flex;
+      align-items: center;
+      gap: 1.1rem;
+      flex-wrap: wrap;
+    }
+
+    .avatar {
+      width: 5.5rem;
+      height: 5.5rem;
+      border-radius: 50%;
+      object-fit: cover;
+      flex: none;
+      border: 2px solid var(--surface-border);
+    }
+
+    .avatar.placeholder {
+      display: grid;
+      place-items: center;
+      font-size: 2rem;
+      font-weight: 800;
+      color: #0b1023;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+    }
+
+    .follow-row {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      margin-top: 0.4rem;
+    }
+
+    .follow-btn {
+      padding: 0.45rem 1.2rem;
+      border-radius: 999px;
+      border: none;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      color: #0b1023;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+    }
+
+    .follow-btn.on {
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+    }
+
+    .follow-btn:disabled {
+      opacity: 0.6;
+    }
+
+    .followers,
+    .follow-note {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .follow-note {
+      margin: 0.4rem 0 0;
+    }
+
+    .follow-note a {
+      color: var(--accent-2);
+    }
+
+    .follow-note.err {
+      color: #fca5a5;
+    }
+
     .back a {
       text-decoration: none;
       color: var(--muted);
@@ -187,16 +284,54 @@ import { ApiService, InstructorProfile, Quiz } from './api';
 export class InstructorProfilePage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ApiService);
+  protected readonly auth = inject(AuthService);
 
   protected readonly profile = signal<InstructorProfile | null>(null);
   protected readonly quizzes = signal<Quiz[]>([]);
   protected readonly loading = signal(true);
+  protected readonly following = signal(false);
+  protected readonly followers = signal(0);
+  protected readonly followBusy = signal(false);
+  protected readonly followError = signal<string | null>(null);
+
+  // Students (trainee accounts) follow instructors.
+  protected canFollow(): boolean {
+    return this.auth.loggedIn() && this.auth.user()?.role === 'trainee';
+  }
+
+  protected toggleFollow(): void {
+    const slug = this.profile()?.slug;
+    if (!slug || this.followBusy()) return;
+    this.followBusy.set(true);
+    this.followError.set(null);
+    const call = this.following() ? this.api.unfollowInstructor(slug) : this.api.followInstructor(slug);
+    call.subscribe({
+      next: (s) => {
+        this.following.set(s.following);
+        this.followers.set(s.followers);
+        this.followBusy.set(false);
+      },
+      error: () => {
+        this.followBusy.set(false);
+        this.followError.set('Could not update follow. Please try again.');
+      },
+    });
+  }
 
   ngOnInit(): void {
     const slug = this.route.snapshot.paramMap.get('slug') ?? '';
     this.api.getInstructorBySlug(slug).subscribe({
       next: (p) => {
         this.profile.set(p);
+        if (this.canFollow()) {
+          this.api.getFollowStatus(p.slug).subscribe({
+            next: (s) => {
+              this.following.set(s.following);
+              this.followers.set(s.followers);
+            },
+            error: () => undefined,
+          });
+        }
         this.api.getQuizzes({ instructor: p._id }).subscribe({
           next: (res) => {
             this.quizzes.set(res.quizzes);
