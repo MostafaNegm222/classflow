@@ -108,6 +108,13 @@ a {
   color: var(--accent-2);
 }
 
+/* Placeholders must stay readable on the dark glass inputs. */
+input::placeholder,
+textarea::placeholder {
+  color: rgba(238, 241, 255, 0.62);
+  opacity: 1;
+}
+
 /* Respect users who prefer minimal motion. */
 @media (prefers-reduced-motion: reduce) {
   .aurora span,
