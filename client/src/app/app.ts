@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
+import { ApiService } from './api';
 import { AuthService } from './auth';
 
 
@@ -11,6 +12,18 @@ import { AuthService } from './auth';
 })
 export class App {
   protected readonly auth = inject(AuthService);
+
+  protected readonly api = inject(ApiService);
+
+  constructor() {
+    // Students see a badge for new quizzes from instructors they follow.
+    if (this.auth.user()?.role === 'trainee') {
+      this.api.getNotifications().subscribe({
+        next: (res) => this.api.unreadCount.set(res.unread),
+        error: () => undefined,
+      });
+    }
+  }
 
   protected readonly resent = signal(false);
 
