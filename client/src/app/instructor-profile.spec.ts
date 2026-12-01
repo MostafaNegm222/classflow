@@ -85,4 +85,53 @@ describe('InstructorProfilePage', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Instructor not found.');
   });
+
+  describe('following', () => {
+    beforeEach(() => {
+      localStorage.setItem('classflow_token', 'tok');
+      localStorage.setItem('classflow_user', JSON.stringify({ id: 'u2', name: 'Student', email: 's@e.com', role: 'trainee' }));
+    });
+
+    afterEach(() => localStorage.clear());
+
+    it('shows the follow button and toggles it through the API', async () => {
+      const fixture = TestBed.createComponent(InstructorProfilePage);
+      fixture.detectChanges();
+      http.expectOne((r) => r.url.endsWith('/instructors/demo-instructor') && r.method === 'GET').flush({
+        ...demoProfile,
+        avatarUrl: 'data:image/jpeg;base64,/9j/4AAQ',
+      });
+      http.expectOne((r) => r.url.endsWith('/instructors/demo-instructor/follow') && r.method === 'GET').flush({ following: false, followers: 4 });
+      http.expectOne((r) => r.url.includes('/quizzes')).flush({ count: 0, quizzes: [] });
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('img.avatar')).not.toBeNull();
+      const btn = el.querySelector('.follow-btn') as HTMLButtonElement;
+      expect(btn.textContent?.trim()).toBe('Follow');
+      expect(el.textContent).toContain('4 followers');
+
+      btn.click();
+      const post = http.expectOne((r) => r.url.endsWith('/follow') && r.method === 'POST');
+      expect(post.request.headers.get('Authorization')).toBe('Bearer tok');
+      post.flush({ following: true, followers: 5 });
+      fixture.detectChanges();
+      expect(btn.textContent?.trim()).toBe('Following');
+      expect(el.textContent).toContain('notified when this instructor publishes');
+
+      btn.click();
+      http.expectOne((r) => r.url.endsWith('/follow') && r.method === 'DELETE').flush({ following: false, followers: 4 });
+      fixture.detectChanges();
+      expect(btn.textContent?.trim()).toBe('Follow');
+    });
+
+    it('does not offer following to instructor accounts', async () => {
+      localStorage.setItem('classflow_user', JSON.stringify({ id: 'u1', name: 'Demo Instructor', email: 'd@e.com', role: 'instructor' }));
+      const fixture = TestBed.createComponent(InstructorProfilePage);
+      fixture.detectChanges();
+      http.expectOne((r) => r.url.endsWith('/instructors/demo-instructor')).flush(demoProfile);
+      http.expectOne((r) => r.url.includes('/quizzes')).flush({ count: 0, quizzes: [] });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.follow-btn')).toBeNull();
+    });
+  });
 });
