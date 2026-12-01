@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { OAuth2Client } = require("google-auth-library");
 const User = require("../models/User");
@@ -18,59 +19,108 @@ function publicUser(user) {
     emailVerified: Boolean(user.emailVerified) };
 }
 
-// A random token for the email link; only its SHA-256 hash is ever stored.
-function newToken() {
+// A random token for an email link. Only its bcrypt hash is ever stored.
+// bcrypt is salted, so the stored hash cannot be looked up by value: links
+// carry the user id as well, and the token is compared with bcrypt.compare.
+async function newToken() {
   const raw = crypto.randomBytes(32).toString("hex");
-  return { raw, hash: hashToken(raw) };
+  return { raw, hash: await bcrypt.hash(raw, 10) };
 }
 
-function hashToken(raw) {
-  return crypto.createHash("sha256").update(String(raw || "")).digest("hex");
+async function tokenMatches(raw, hash) {
+  if (!raw || !hash) return false;
+  return bcrypt.compare(String(raw), hash);
 }
 
-function fail(statusCode, message) {
+const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+// A new verification email is only sent when the last one is over an hour old.
+const RESEND_AFTER_MS = 60 * 60 * 1000;
+
+function verifyUrl(user, raw) {
+  return `${process.env.CLIENT_URL}/verify-email?uid=${user._id}&token=${raw}`;
+}
+
+// Issue a fresh verification link and email it.
+async function sendFreshVerification(user) {
+  const { raw, hash } = await newToken();
+  user.emailVerificationToken = hash;
+  user.emailVerificationExpires = Date.now() + VERIFY_TTL_MS;
+  await user.save();
+  await sendVerificationEmail(user.email, verifyUrl(user, raw));
+}
+
+function fail(statusCode, message, code) {
   const err = new Error(message);
   err.statusCode = statusCode;
+  if (code) err.code = code;
   return err;
 }
 
 async function signup({ name, email, password, role }) {
   const exists = await User.findOne({ email });
   if (exists) throw fail(409, "Email already registered");
-  const { raw, hash } = newToken();
+  const { raw, hash } = await newToken();
   const user = await User.create({
     name,
     email,
     password,
-    role,
+    // Only the two public roles can be chosen at signup; admins are created by hand.
+    role: role === "instructor" ? "instructor" : "trainee",
     emailVerificationToken: hash,
-    emailVerificationExpires: Date.now() + 24 * 60 * 60 * 1000,
+    emailVerificationExpires: Date.now() + VERIFY_TTL_MS,
   });
   // A mail failure must not block signup: the user can ask for a new link.
-  await sendVerificationEmail(user.email, `${process.env.CLIENT_URL}/verify-email?token=${raw}`).catch(
-    (err) => console.error("Verification email failed:", err.message)
+  await sendVerificationEmail(user.email, verifyUrl(user, raw)).catch((err) =>
+    console.error("Verification email failed:", err.message)
   );
-  return { token: signToken(user), user: publicUser(user) };
+  // No session yet: the account works only after the email is confirmed.
+  return {
+    needsVerification: true,
+    email: user.email,
+    message: "Account created. Check your email and click the link to confirm it before logging in.",
+  };
 }
 
 async function resendVerification(userId) {
   const user = await User.findById(userId);
   if (!user) throw fail(404, "User not found");
   if (user.emailVerified) return { message: "Email already verified" };
-  const { raw, hash } = newToken();
-  user.emailVerificationToken = hash;
-  user.emailVerificationExpires = Date.now() + 24 * 60 * 60 * 1000;
-  await user.save();
-  await sendVerificationEmail(user.email, `${process.env.CLIENT_URL}/verify-email?token=${raw}`);
+  await sendFreshVerification(user);
   return { message: "Verification email sent" };
 }
 
-async function verifyEmail(token) {
-  const user = await User.findOne({
-    emailVerificationToken: hashToken(token),
-    emailVerificationExpires: { $gt: Date.now() },
-  });
-  if (!user) throw fail(400, "Verification link is invalid or expired");
+// Public version for people who cannot log in yet. Always answers the same
+// way so it never reveals which emails have accounts.
+async function resendVerificationByEmail(email) {
+  const user = await User.findOne({ email: String(email || "").toLowerCase().trim() }).select(
+    "+emailVerificationExpires"
+  );
+  const neutral = { message: "If this account needs confirming, a new link is on its way." };
+  if (!user || user.emailVerified) return neutral;
+  const lastSentAgo = user.emailVerificationExpires
+    ? VERIFY_TTL_MS - (user.emailVerificationExpires - Date.now())
+    : Infinity;
+  if (lastSentAgo < RESEND_AFTER_MS) return neutral;
+  await sendFreshVerification(user).catch((err) => console.error("Verification email failed:", err.message));
+  return neutral;
+}
+
+async function findByIdSafe(userId, selectFields) {
+  try {
+    return await User.findById(userId).select(selectFields);
+  } catch (err) {
+    return null; // a malformed id is the same as an unknown one
+  }
+}
+
+async function verifyEmail(userId, token) {
+  const user = await findByIdSafe(userId, "+emailVerificationToken +emailVerificationExpires");
+  const ok =
+    user &&
+    user.emailVerificationExpires &&
+    user.emailVerificationExpires > Date.now() &&
+    (await tokenMatches(token, user.emailVerificationToken));
+  if (!ok) throw fail(400, "Verification link is invalid or expired");
   user.emailVerified = true;
   user.emailVerificationToken = undefined;
   user.emailVerificationExpires = undefined;
@@ -79,9 +129,20 @@ async function verifyEmail(token) {
 }
 
 async function login({ email, password }) {
-  const user = await User.findOne({ email }).select("+password");
+  const user = await User.findOne({ email }).select("+password +emailVerificationExpires");
   if (!user || !user.password || !(await user.comparePassword(password))) {
     throw fail(401, "Wrong email or password");
+  }
+  if (!user.emailVerified && process.env.REQUIRE_EMAIL_VERIFICATION !== "false") {
+    // Right password, but the email is not confirmed yet: send a new link
+    // (at most once an hour) and tell the client why login was refused.
+    const lastSentAgo = user.emailVerificationExpires
+      ? VERIFY_TTL_MS - (user.emailVerificationExpires - Date.now())
+      : Infinity;
+    if (lastSentAgo >= RESEND_AFTER_MS) {
+      await sendFreshVerification(user).catch((err) => console.error("Verification email failed:", err.message));
+    }
+    throw fail(403, "Please confirm your email first. We sent you a link.", "EMAIL_NOT_VERIFIED");
   }
   return { token: signToken(user), user: publicUser(user) };
 }
@@ -109,24 +170,27 @@ async function googleLogin(idToken) {
 async function forgotPassword(email) {
   const user = await User.findOne({ email });
   if (!user) return;
-  const { raw: resetToken, hash } = newToken();
+  const { raw, hash } = await newToken();
   user.passwordResetToken = hash;
   user.passwordResetExpires = Date.now() + 15 * 60 * 1000; // 15 minutes
   await user.save();
-  const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${resetToken}`;
+  const resetUrl = `${process.env.CLIENT_URL}/reset-password?uid=${user._id}&token=${raw}`;
   await sendPasswordResetEmail(user.email, resetUrl);
 }
 
-async function resetPassword(token, newPassword) {
-  const hashed = hashToken(token);
-  const user = await User.findOne({
-    passwordResetToken: hashed,
-    passwordResetExpires: { $gt: Date.now() },
-  });
-  if (!user) throw fail(400, "Reset link is invalid or expired");
+async function resetPassword(userId, token, newPassword) {
+  const user = await findByIdSafe(userId, "+passwordResetToken +passwordResetExpires");
+  const ok =
+    user &&
+    user.passwordResetExpires &&
+    user.passwordResetExpires > Date.now() &&
+    (await tokenMatches(token, user.passwordResetToken));
+  if (!ok) throw fail(400, "Reset link is invalid or expired");
   user.password = newPassword;
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
+  // A reset link also proves the owner reads this inbox.
+  user.emailVerified = true;
   // Invalidate every token issued before now; all browsers must log in again.
   user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
@@ -147,4 +211,5 @@ module.exports = {
   getMe,
   verifyEmail,
   resendVerification,
+  resendVerificationByEmail,
 };
