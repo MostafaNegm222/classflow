@@ -145,3 +145,6 @@
   color: #0b1023;
   background: linear-gradient(135deg, var(--accent-2), var(--accent));
 }
+
+.site-footer { text-align: center; padding: 1.5rem 1rem; font-size: 0.85rem; }
+.site-footer a { color: inherit; opacity: 0.7; }
