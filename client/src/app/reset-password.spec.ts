@@ -11,7 +11,7 @@ function setup(token: string | null) {
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => token } } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: (k: string) => (k === 'uid' ? 'u1' : token) } } } },
     ],
   });
   return TestBed.inject(HttpTestingController);
@@ -45,7 +45,7 @@ describe('ResetPassword', () => {
     f.componentInstance['form'].setValue({ password: 'secret1', confirm: 'secret1' });
     f.componentInstance['submit']();
     const req = http.expectOne((r) => r.url.endsWith('/auth/reset-password'));
-    expect(req.request.body).toEqual({ token: 'tok', password: 'secret1' });
+    expect(req.request.body).toEqual({ uid: 'u1', token: 'tok', password: 'secret1' });
     req.flush({ message: 'done' });
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('signed out everywhere');
