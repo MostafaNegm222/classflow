@@ -79,7 +79,7 @@ describe('QuizNew', () => {
       title: 'My Quiz',
       description: '',
       published: true,
-      questions: [{ text: 'What is 2+2?', options: ['3', '4'], correctIndex: 1 }],
+      questions: [{ type: 'single', text: 'What is 2+2?', options: ['3', '4'], correctIndex: 1 }],
     });
     req.flush({ _id: 'q1', slug: 'my-quiz-abc123', title: 'My Quiz' });
   });
@@ -109,5 +109,130 @@ describe('QuizNew', () => {
     await fixture.whenStable();
 
     expect(el.textContent).toContain('Create your instructor profile first');
+  });
+
+  describe('question types', () => {
+    async function make() {
+      seedUser(instructor);
+      const fixture = TestBed.createComponent(QuizNew);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    function submitPayload(fixture: ReturnType<typeof TestBed.createComponent<QuizNew>>) {
+      fixture.detectChanges();
+      const button = (fixture.nativeElement as HTMLElement).querySelector('.btn.primary') as HTMLButtonElement;
+      expect(button.disabled).toBe(false);
+      button.click();
+      const req = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/quizzes'));
+      const body = req.request.body;
+      req.flush({ _id: 'q1', slug: 'x-abc123', title: 'x' });
+      return body;
+    }
+
+    it('sends a multiple choice question with every ticked answer', async () => {
+      const fixture = await make();
+      const c = fixture.componentInstance;
+      c['title'].set('T');
+      c['setType'](0, 'multiple');
+      c['setQuestionText'](0, 'Pick primes');
+      c['setOption'](0, 0, '2');
+      c['setOption'](0, 1, '4');
+      c['addOption'](0);
+      c['setOption'](0, 2, '5');
+      c['toggleCorrect'](0, 0);
+      c['toggleCorrect'](0, 2);
+      expect(submitPayload(fixture).questions[0]).toEqual({
+        type: 'multiple',
+        text: 'Pick primes',
+        options: ['2', '4', '5'],
+        correctIndexes: [0, 2],
+      });
+    });
+
+    it('remaps correct answers when a blank option is dropped', async () => {
+      const fixture = await make();
+      const c = fixture.componentInstance;
+      c['title'].set('T');
+      c['setType'](0, 'multiple');
+      c['setQuestionText'](0, 'Q');
+      c['setOption'](0, 1, 'b');
+      c['addOption'](0);
+      c['setOption'](0, 2, 'c');
+      c['toggleCorrect'](0, 1);
+      c['toggleCorrect'](0, 2);
+      expect(submitPayload(fixture).questions[0]).toMatchObject({ options: ['b', 'c'], correctIndexes: [0, 1] });
+    });
+
+    it('sends a true/false question with fixed options', async () => {
+      const fixture = await make();
+      const c = fixture.componentInstance;
+      c['title'].set('T');
+      c['setType'](0, 'truefalse');
+      c['setQuestionText'](0, 'The sky is green');
+      c['setCorrect'](0, 1);
+      expect(submitPayload(fixture).questions[0]).toEqual({
+        type: 'truefalse',
+        text: 'The sky is green',
+        options: ['True', 'False'],
+        correctIndex: 1,
+      });
+    });
+
+    it('sends a short answer question with trimmed accepted answers and an explanation', async () => {
+      const fixture = await make();
+      const c = fixture.componentInstance;
+      c['title'].set('T');
+      c['setType'](0, 'short');
+      c['setQuestionText'](0, 'Name the runtime');
+      c['setAccepted'](0, 0, ' Node.js ');
+      c['addAccepted'](0);
+      c['setAccepted'](0, 1, 'NodeJS');
+      c['setExplanation'](0, 'It runs V8 outside the browser.');
+      expect(submitPayload(fixture).questions[0]).toEqual({
+        type: 'short',
+        text: 'Name the runtime',
+        options: [],
+        acceptedAnswers: ['Node.js', 'NodeJS'],
+        explanation: 'It runs V8 outside the browser.',
+      });
+    });
+
+    it('stays invalid until a multiple choice question has a correct option', async () => {
+      const fixture = await make();
+      const c = fixture.componentInstance;
+      c['title'].set('T');
+      c['setType'](0, 'multiple');
+      c['setQuestionText'](0, 'Q');
+      c['setOption'](0, 0, 'a');
+      c['setOption'](0, 1, 'b');
+      expect(c['valid']()).toBe(false);
+      c['toggleCorrect'](0, 1);
+      expect(c['valid']()).toBe(true);
+    });
+
+    it('reorders and duplicates questions', async () => {
+      const fixture = await make();
+      const c = fixture.componentInstance;
+      c['setQuestionText'](0, 'first');
+      c['addQuestion']();
+      c['setQuestionText'](1, 'second');
+      c['moveQuestion'](1, -1);
+      expect(c['questions']().map((q) => q.text)).toEqual(['second', 'first']);
+      c['duplicateQuestion'](0);
+      expect(c['questions']().map((q) => q.text)).toEqual(['second', 'second', 'first']);
+      c['moveQuestion'](0, -1);
+      expect(c['questions']().map((q) => q.text)).toEqual(['second', 'second', 'first']);
+    });
+
+    it('renders the type picker and the multiple choice checkboxes', async () => {
+      const fixture = await make();
+      fixture.componentInstance['setType'](0, 'multiple');
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelectorAll('.type-select option').length).toBe(4);
+      expect(el.querySelectorAll('.opt-row input[type="checkbox"]').length).toBe(2);
+    });
   });
 });
