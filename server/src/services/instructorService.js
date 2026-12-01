@@ -40,14 +40,15 @@ async function getMyProfile(userId) {
 // Uses save() instead of findOneAndUpdate so the slug pre-save hook always runs.
 // Only whitelisted fields are accepted, so clients cannot overwrite user or slug.
 async function upsertMyProfile(userId, data = {}) {
-  const { headline, bio, expertise } = data;
+  const { headline, bio, expertise, avatarUrl } = data;
   let profile = await Instructor.findOne({ user: userId });
   if (profile) {
     if (headline !== undefined) profile.headline = headline;
     if (bio !== undefined) profile.bio = bio;
     if (expertise !== undefined) profile.expertise = expertise;
+    if (avatarUrl !== undefined) profile.avatarUrl = avatarUrl;
   } else {
-    profile = new Instructor({ user: userId, headline, bio, expertise });
+    profile = new Instructor({ user: userId, headline, bio, expertise, avatarUrl });
   }
   await profile.save();
   return profile;
