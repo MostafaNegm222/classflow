@@ -18,6 +18,13 @@ const userSchema = new mongoose.Schema(
     },
     googleId: { type: String, select: false },
     role: { type: String, enum: ["instructor", "trainee"], default: "trainee" },
+    // Email verification: only a SHA-256 hash of the emailed token is stored.
+    emailVerified: { type: Boolean, default: false },
+    emailVerificationToken: { type: String, select: false },
+    emailVerificationExpires: { type: Date, select: false },
+    // Bumped on every password reset; JWTs carry the value they were issued with,
+    // so a bump invalidates every session issued before it.
+    tokenVersion: { type: Number, default: 0 },
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
   },
