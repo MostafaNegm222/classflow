@@ -18,4 +18,13 @@ async function sendPasswordResetEmail(to, resetUrl) {
   });
 }
 
-module.exports = { sendPasswordResetEmail };
+async function sendVerificationEmail(to, verifyUrl) {
+  await createTransport().sendMail({
+    from: process.env.EMAIL_FROM,
+    to,
+    subject: "Confirm your ClassFlow email",
+    text: `Confirm your email to finish setting up ClassFlow (valid for 24 hours): ${verifyUrl}`,
+  });
+}
+
+module.exports = { sendPasswordResetEmail, sendVerificationEmail };
