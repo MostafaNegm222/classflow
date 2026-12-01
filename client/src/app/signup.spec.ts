@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { Signup } from './signup';
 
@@ -8,7 +9,7 @@ describe('Signup', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [Signup],
-      providers: [provideRouter([]), provideHttpClient()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
   });
 
@@ -29,5 +30,19 @@ describe('Signup', () => {
   it('defaults the role to trainee', () => {
     const fixture = TestBed.createComponent(Signup);
     expect(fixture.componentInstance['form'].controls.role.value).toBe('trainee');
+  });
+
+  it('shows a check-your-email message after signup and does not log in', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Signup);
+    fixture.detectChanges();
+    fixture.componentInstance['form'].setValue({ name: 'A', email: 'a@b.co', password: 'secret1', role: 'trainee' });
+    fixture.componentInstance['submit']();
+    http.expectOne((r) => r.url.endsWith('/auth/signup')).flush({ needsVerification: true, email: 'a@b.co', message: 'm' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Check your email');
+    expect(fixture.nativeElement.textContent).toContain('a@b.co');
+    expect(localStorage.getItem('classflow_token')).toBeNull();
+    http.verify();
   });
 });
