@@ -9,6 +9,7 @@ import { ResetPassword } from './reset-password';
 import { VerifyEmail } from './verify-email';
 import { InstructorProfilePage } from './instructor-profile';
 import { ProfileEdit } from './profile-edit';
+import { Notifications } from './notifications';
 
 export const routes: Routes = [
   { path: '', component: QuizList },
@@ -18,6 +19,7 @@ export const routes: Routes = [
   { path: 'reset-password', component: ResetPassword },
   { path: 'verify-email', component: VerifyEmail },
   { path: 'profile', component: ProfileEdit },
+  { path: 'notifications', component: Notifications },
   { path: 'instructors/:slug', component: InstructorProfilePage },
   // "quizzes/new" must come before "quizzes/:slug" so "new" is not read as a slug.
   { path: 'quizzes/new', component: QuizNew },
