@@ -4,6 +4,9 @@ import { QuizDetail } from './quiz-detail';
 import { QuizNew } from './quiz-new';
 import { Login } from './login';
 import { Signup } from './signup';
+import { ForgotPassword } from './forgot-password';
+import { ResetPassword } from './reset-password';
+import { VerifyEmail } from './verify-email';
 import { InstructorProfilePage } from './instructor-profile';
 import { ProfileEdit } from './profile-edit';
 
@@ -11,6 +14,9 @@ export const routes: Routes = [
   { path: '', component: QuizList },
   { path: 'login', component: Login },
   { path: 'signup', component: Signup },
+  { path: 'forgot-password', component: ForgotPassword },
+  { path: 'reset-password', component: ResetPassword },
+  { path: 'verify-email', component: VerifyEmail },
   { path: 'profile', component: ProfileEdit },
   { path: 'instructors/:slug', component: InstructorProfilePage },
   // "quizzes/new" must come before "quizzes/:slug" so "new" is not read as a slug.
