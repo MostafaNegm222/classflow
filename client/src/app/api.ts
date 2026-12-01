@@ -1,10 +1,17 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../environments/environment';
 import { AuthService } from './auth';
 
+export type QuestionType = 'single' | 'multiple' | 'truefalse' | 'short';
+
+// What a quiz taker may send for one question: an option index, a list of
+// indexes (multiple choice) or text (short answer).
+export type Answer = number | number[] | string;
+
 export interface QuizQuestion {
+  type?: QuestionType;
   text: string;
   options: string[];
 }
@@ -15,7 +22,7 @@ export interface Quiz {
   description: string;
   slug: string;
   questions: QuizQuestion[];
-  instructor?: { headline?: string; slug?: string };
+  instructor?: { headline?: string; slug?: string; avatarUrl?: string };
 }
 
 export interface GradeResult {
@@ -23,7 +30,7 @@ export interface GradeResult {
   total: number;
   correct: number;
   scorePercent: number;
-  perQuestion: { question: number; correct: boolean }[];
+  perQuestion: { question: number; correct: boolean; explanation?: string }[];
 }
 
 export interface InstructorProfile {
@@ -32,13 +39,37 @@ export interface InstructorProfile {
   bio: string;
   expertise: string[];
   slug: string;
+  avatarUrl?: string;
   user?: { name?: string; slug?: string };
 }
 
+export interface FollowStatus {
+  following: boolean;
+  followers: number;
+}
+
+export interface AppNotification {
+  _id: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+  quiz?: { title: string; slug: string } | null;
+}
+
+export interface NotificationList {
+  count: number;
+  unread: number;
+  notifications: AppNotification[];
+}
+
 export interface NewQuizQuestion {
+  type: QuestionType;
   text: string;
   options: string[];
-  correctIndex: number;
+  correctIndex?: number;
+  correctIndexes?: number[];
+  acceptedAnswers?: string[];
+  explanation?: string;
 }
 
 export interface NewQuizPayload {
@@ -62,6 +93,9 @@ export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
 
+  // Unread notifications for the header badge.
+  readonly unreadCount = signal(0);
+
   private get authHeaders(): { Authorization: string } {
     return { Authorization: `Bearer ${this.auth.token() ?? ''}` };
   }
@@ -76,7 +110,7 @@ export class ApiService {
     return this.http.get<Quiz>(`${API_URL}/quizzes/${slug}`);
   }
 
-  gradeQuiz(quizId: string, answers: number[]): Observable<GradeResult> {
+  gradeQuiz(quizId: string, answers: Answer[]): Observable<GradeResult> {
     return this.http.post<GradeResult>(
       `${API_URL}/quizzes/${quizId}/grade`,
       { answers },
@@ -102,8 +136,39 @@ export class ApiService {
     headline: string;
     bio: string;
     expertise: string[];
+    avatarUrl?: string;
   }): Observable<InstructorProfile> {
     return this.http.put<InstructorProfile>(`${API_URL}/instructors/me`, data, {
+      headers: this.authHeaders,
+    });
+  }
+
+  getFollowStatus(slug: string): Observable<FollowStatus> {
+    return this.http.get<FollowStatus>(`${API_URL}/instructors/${slug}/follow`, {
+      headers: this.authHeaders,
+    });
+  }
+
+  followInstructor(slug: string): Observable<FollowStatus> {
+    return this.http.post<FollowStatus>(`${API_URL}/instructors/${slug}/follow`, {}, {
+      headers: this.authHeaders,
+    });
+  }
+
+  unfollowInstructor(slug: string): Observable<FollowStatus> {
+    return this.http.delete<FollowStatus>(`${API_URL}/instructors/${slug}/follow`, {
+      headers: this.authHeaders,
+    });
+  }
+
+  getNotifications(): Observable<NotificationList> {
+    return this.http.get<NotificationList>(`${API_URL}/notifications`, {
+      headers: this.authHeaders,
+    });
+  }
+
+  markNotificationsRead(): Observable<{ unread: number }> {
+    return this.http.post<{ unread: number }>(`${API_URL}/notifications/read-all`, {}, {
       headers: this.authHeaders,
     });
   }
