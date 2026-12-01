@@ -36,7 +36,7 @@ async function forgotPassword(req, res, next) {
 
 async function resetPassword(req, res, next) {
   try {
-    res.json(await authService.resetPassword(req.body.token, req.body.password));
+    res.json(await authService.resetPassword(req.body.uid, req.body.token, req.body.password));
   } catch (err) {
     next(err);
   }
@@ -52,7 +52,7 @@ async function me(req, res, next) {
 
 async function verifyEmail(req, res, next) {
   try {
-    res.json(await authService.verifyEmail(req.body.token));
+    res.json(await authService.verifyEmail(req.body.uid, req.body.token));
   } catch (err) {
     next(err);
   }
@@ -66,4 +66,12 @@ async function resendVerification(req, res, next) {
   }
 }
 
-module.exports = { signup, login, googleLogin, forgotPassword, resetPassword, me, verifyEmail, resendVerification };
+async function resendByEmail(req, res, next) {
+  try {
+    res.json(await authService.resendVerificationByEmail(req.body.email));
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { resendByEmail, signup, login, googleLogin, forgotPassword, resetPassword, me, verifyEmail, resendVerification };
