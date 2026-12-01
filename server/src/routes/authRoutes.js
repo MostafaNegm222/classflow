@@ -10,6 +10,7 @@ router.post("/google", authController.googleLogin);
 router.post("/forgot-password", authController.forgotPassword);
 router.post("/reset-password", authController.resetPassword);
 router.post("/verify-email", authController.verifyEmail);
+router.post("/resend-link", authController.resendByEmail);
 router.post("/resend-verification", protect, authController.resendVerification);
 router.get("/me", protect, authController.me);
 
