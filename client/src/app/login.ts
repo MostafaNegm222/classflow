@@ -24,6 +24,7 @@ import { AuthService, authErrorMessage } from './auth';
           Password
           <input type="password" formControlName="password" autocomplete="current-password" placeholder="Your password" />
         </label>
+        <a class="forgot" routerLink="/forgot-password">Forgot your password?</a>
         <button type="submit" [disabled]="form.invalid || busy()">
           {{ busy() ? 'Logging in...' : 'Log in' }}
         </button>
