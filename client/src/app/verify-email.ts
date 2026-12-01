@@ -27,18 +27,20 @@ import { AuthService, authErrorMessage } from './auth';
 })
 export class VerifyEmail implements OnInit {
   private readonly auth = inject(AuthService);
-  private readonly token = inject(ActivatedRoute).snapshot.queryParamMap.get('token') ?? '';
+  private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
+  private readonly token = this.query.get('token') ?? '';
+  private readonly uid = this.query.get('uid') ?? '';
 
   protected readonly state = signal<'working' | 'ok' | 'failed'>('working');
   protected readonly message = signal('');
 
   ngOnInit(): void {
-    if (!this.token) {
+    if (!this.token || !this.uid) {
       this.message.set('This verification link is missing its token.');
       this.state.set('failed');
       return;
     }
-    this.auth.verifyEmail(this.token).subscribe({
+    this.auth.verifyEmail(this.uid, this.token).subscribe({
       next: () => this.state.set('ok'),
       error: (err) => {
         this.message.set(authErrorMessage(err, 'Verification failed. The link may have expired.'));
