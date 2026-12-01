@@ -13,7 +13,7 @@ import { AuthService, authErrorMessage } from './auth';
       @if (done()) {
         <p class="ok" role="status">Password updated. You were signed out everywhere.</p>
         <p class="swap"><a routerLink="/login">Log in with your new password</a></p>
-      } @else if (!token) {
+      } @else if (!token || !uid) {
         <p class="error">This reset link is missing its token. Request a new one.</p>
         <p class="swap"><a routerLink="/forgot-password">Request a new link</a></p>
       } @else {
@@ -45,7 +45,9 @@ import { AuthService, authErrorMessage } from './auth';
 export class ResetPassword {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
-  protected readonly token = inject(ActivatedRoute).snapshot.queryParamMap.get('token') ?? '';
+  private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
+  protected readonly token = this.query.get('token') ?? '';
+  protected readonly uid = this.query.get('uid') ?? '';
 
   protected readonly busy = signal(false);
   protected readonly done = signal(false);
@@ -65,7 +67,7 @@ export class ResetPassword {
     if (this.form.invalid || this.mismatch() || this.busy()) return;
     this.busy.set(true);
     this.error.set(null);
-    this.auth.resetPassword(this.token, this.form.getRawValue().password).subscribe({
+    this.auth.resetPassword(this.uid, this.token, this.form.getRawValue().password).subscribe({
       next: () => {
         // The server bumped the session version: drop any local session too.
         this.auth.logout();
