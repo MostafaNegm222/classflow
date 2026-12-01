@@ -11,9 +11,12 @@ jest.mock("../src/models/Quiz", () => {
   return MockQuiz;
 });
 
+jest.mock("../src/services/followService", () => ({ notifyNewQuiz: jest.fn() }));
+
 const Instructor = require("../src/models/Instructor");
 const Quiz = require("../src/models/Quiz");
 const QuizAttempt = require("../src/models/QuizAttempt");
+const followService = require("../src/services/followService");
 const quizService = require("../src/services/quizService");
 
 // A chainable stand-in for a Mongoose query.
@@ -51,7 +54,7 @@ describe("listQuizzes", () => {
 
     expect(Quiz.find).toHaveBeenCalledWith({ published: true });
     expect(result.count).toBe(1);
-    expect(result.quizzes[0].questions[0]).toEqual({ text: "2+2?", options: ["3", "4"] });
+    expect(result.quizzes[0].questions[0]).toEqual({ type: "single", text: "2+2?", options: ["3", "4"] });
     expect(result.quizzes[0].questions[0].correctIndex).toBeUndefined();
   });
 });
@@ -238,5 +241,87 @@ describe("listQuizAttemptsForOwner", () => {
     await expect(
       quizService.listQuizAttemptsForOwner("user-1", "quiz-1")
     ).rejects.toMatchObject({ statusCode: 403 });
+  });
+});
+
+describe("grading question types", () => {
+  beforeEach(() => {
+    QuizAttempt.create.mockImplementation(async (data) => ({ _id: "attempt-2", ...data }));
+  });
+
+  const mixedQuiz = {
+    _id: "quiz-2",
+    published: true,
+    questions: [
+      { type: "single", text: "a", options: ["x", "y"], correctIndex: 0 },
+      { type: "multiple", text: "b", options: ["x", "y", "z"], correctIndexes: [0, 2] },
+      { type: "truefalse", text: "c", options: ["True", "False"], correctIndex: 1, explanation: "Because." },
+      { type: "short", text: "d", acceptedAnswers: ["Express"] },
+    ],
+  };
+
+  test("grades every type and returns the explanation", async () => {
+    Quiz.findById.mockResolvedValue(mixedQuiz);
+    const result = await quizService.gradeQuiz("u", "quiz-2", [0, [2, 0], 1, " express "]);
+    expect(result).toMatchObject({ total: 4, correct: 4, scorePercent: 100 });
+    expect(result.perQuestion[2].explanation).toBe("Because.");
+  });
+
+  test("wrong answers of mixed types are marked wrong", async () => {
+    Quiz.findById.mockResolvedValue(mixedQuiz);
+    const result = await quizService.gradeQuiz("u", "quiz-2", [1, [0], 0, "koa"]);
+    expect(result.correct).toBe(0);
+  });
+
+  test("the public quiz exposes the type but no answer key", async () => {
+    Quiz.findOne.mockReturnValue(fakeQuery({ toObject: () => mixedQuiz }));
+    const result = await quizService.getQuizBySlug("s");
+    expect(result.questions.map((q) => q.type)).toEqual(["single", "multiple", "truefalse", "short"]);
+    for (const q of result.questions) {
+      expect(q.correctIndex).toBeUndefined();
+      expect(q.correctIndexes).toBeUndefined();
+      expect(q.acceptedAnswers).toBeUndefined();
+      expect(q.explanation).toBeUndefined();
+    }
+  });
+});
+
+describe("notifying followers", () => {
+  test("creating a published quiz notifies followers", async () => {
+    Instructor.findOne.mockResolvedValue({ _id: "instructor-1" });
+    Quiz.prototype.save.mockResolvedValue();
+    await quizService.createQuiz("user-1", { title: "T", questions: [], published: true });
+    expect(followService.notifyNewQuiz).toHaveBeenCalledWith("instructor-1", expect.objectContaining({ title: "T" }));
+  });
+
+  test("creating a draft does not notify", async () => {
+    Instructor.findOne.mockResolvedValue({ _id: "instructor-1" });
+    Quiz.prototype.save.mockResolvedValue();
+    await quizService.createQuiz("user-1", { title: "T", questions: [], published: false });
+    expect(followService.notifyNewQuiz).not.toHaveBeenCalled();
+  });
+
+  test("publishing a draft notifies, editing a published quiz does not", async () => {
+    Instructor.findOne.mockResolvedValue({ _id: "instructor-1" });
+    const draft = { instructor: "instructor-1", published: false, save: jest.fn() };
+    Quiz.findById.mockResolvedValue(draft);
+    await quizService.updateQuiz("user-1", "q", { published: true });
+    expect(followService.notifyNewQuiz).toHaveBeenCalledTimes(1);
+
+    const live = { instructor: "instructor-1", published: true, save: jest.fn() };
+    Quiz.findById.mockResolvedValue(live);
+    await quizService.updateQuiz("user-1", "q", { title: "New title" });
+    expect(followService.notifyNewQuiz).toHaveBeenCalledTimes(1);
+  });
+
+  test("a notification failure does not block publishing", async () => {
+    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+    Instructor.findOne.mockResolvedValue({ _id: "instructor-1" });
+    Quiz.prototype.save.mockResolvedValue();
+    followService.notifyNewQuiz.mockRejectedValueOnce(new Error("db down"));
+    await expect(
+      quizService.createQuiz("user-1", { title: "T", questions: [], published: true })
+    ).resolves.toBeDefined();
+    spy.mockRestore();
   });
 });
