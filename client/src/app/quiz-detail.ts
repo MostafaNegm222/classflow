@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { ApiService, GradeResult, Quiz } from './api';
+import { Answer, ApiService, GradeResult, Quiz } from './api';
 import { AuthService, authErrorMessage } from './auth';
 
 @Component({
@@ -33,7 +33,7 @@ import { AuthService, authErrorMessage } from './auth';
       }
 
       <ol class="questions">
-        @for (question of q.questions; track question.text; let qi = $index) {
+        @for (question of q.questions; track $index; let qi = $index) {
           <li
             class="qcard rise-in"
             [class.correct]="graded(qi) === true"
@@ -50,11 +50,45 @@ import { AuthService, authErrorMessage } from './auth';
               }
             </p>
             @if (mode() === 'view') {
-              <ul class="options">
-                @for (option of question.options; track option) {
-                  <li>{{ option }}</li>
+              @if (question.type === 'short') {
+                <p class="kind">Short answer</p>
+              } @else {
+                @if (question.type === 'multiple') {
+                  <p class="kind">Choose all that apply</p>
                 }
-              </ul>
+                <ul class="options">
+                  @for (option of question.options; track option) {
+                    <li>{{ option }}</li>
+                  }
+                </ul>
+              }
+            } @else if (question.type === 'short') {
+              <input
+                type="text"
+                class="short-input"
+                [value]="shortValue(qi)"
+                [disabled]="mode() === 'done'"
+                (input)="setShort(qi, $any($event.target).value)"
+                placeholder="Type your answer"
+                [attr.aria-label]="'Answer for question ' + (qi + 1)"
+              />
+            } @else if (question.type === 'multiple') {
+              <p class="kind">Choose all that apply</p>
+              <div class="choices" role="group" [attr.aria-label]="'Question ' + (qi + 1)">
+                @for (option of question.options; track option) {
+                  <button
+                    type="button"
+                    class="choice"
+                    role="checkbox"
+                    [attr.aria-checked]="isPicked(qi, $index)"
+                    [class.selected]="isPicked(qi, $index)"
+                    [disabled]="mode() === 'done'"
+                    (click)="toggle(qi, $index)"
+                  >
+                    {{ option }}
+                  </button>
+                }
+              </div>
             } @else {
               <div class="choices" role="radiogroup" [attr.aria-label]="'Question ' + (qi + 1)">
                 @for (option of question.options; track option) {
@@ -71,6 +105,9 @@ import { AuthService, authErrorMessage } from './auth';
                   </button>
                 }
               </div>
+            }
+            @if (explanation(qi); as why) {
+              <p class="why">{{ why }}</p>
             }
           </li>
         }
@@ -110,6 +147,36 @@ import { AuthService, authErrorMessage } from './auth';
     }
   `,
   styles: `
+    .kind {
+      margin: 0 0 0.5rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .short-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.7rem 0.9rem;
+      border-radius: 0.7rem;
+      border: 1px solid var(--surface-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+
+    .short-input:focus-visible {
+      outline: none;
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.25);
+    }
+
+    .why {
+      margin: 0.6rem 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
     .back a {
       text-decoration: none;
       color: var(--muted);
@@ -383,15 +450,22 @@ export class QuizDetail implements OnInit {
   protected readonly quiz = signal<Quiz | null>(null);
   protected readonly loading = signal(true);
   protected readonly mode = signal<'view' | 'take' | 'done'>('view');
-  protected readonly answers = signal<(number | null)[]>([]);
+  protected readonly answers = signal<(Answer | null)[]>([]);
   protected readonly result = signal<GradeResult | null>(null);
   protected readonly submitting = signal(false);
   protected readonly submitError = signal<string | null>(null);
 
   protected readonly allAnswered = computed(() => {
     const picked = this.answers();
-    return picked.length > 0 && picked.every((a) => a !== null);
+    return picked.length > 0 && picked.every((a) => this.hasAnswer(a));
   });
+
+  private hasAnswer(a: Answer | null): boolean {
+    if (a === null) return false;
+    if (Array.isArray(a)) return a.length > 0;
+    if (typeof a === 'string') return a.trim().length > 0;
+    return true;
+  }
 
   ngOnInit(): void {
     const slug = this.route.snapshot.paramMap.get('slug') ?? '';
@@ -418,6 +492,41 @@ export class QuizDetail implements OnInit {
     this.answers.set(next);
   }
 
+  protected toggle(questionIndex: number, optionIndex: number): void {
+    if (this.mode() !== 'take') return;
+    const current = this.answers()[questionIndex];
+    const picked = Array.isArray(current) ? current : [];
+    const next = picked.includes(optionIndex)
+      ? picked.filter((i) => i !== optionIndex)
+      : [...picked, optionIndex].sort((a, b) => a - b);
+    const all = [...this.answers()];
+    all[questionIndex] = next;
+    this.answers.set(all);
+  }
+
+  protected isPicked(questionIndex: number, optionIndex: number): boolean {
+    const current = this.answers()[questionIndex];
+    return Array.isArray(current) && current.includes(optionIndex);
+  }
+
+  protected setShort(questionIndex: number, value: string): void {
+    if (this.mode() !== 'take') return;
+    const all = [...this.answers()];
+    all[questionIndex] = value;
+    this.answers.set(all);
+  }
+
+  protected shortValue(questionIndex: number): string {
+    const current = this.answers()[questionIndex];
+    return typeof current === 'string' ? current : '';
+  }
+
+  protected explanation(questionIndex: number): string | null {
+    const r = this.result();
+    if (!r) return null;
+    return r.perQuestion.find((p) => p.question === questionIndex)?.explanation ?? null;
+  }
+
   protected graded(questionIndex: number): boolean | null {
     const r = this.result();
     if (!r) return null;
@@ -429,7 +538,7 @@ export class QuizDetail implements OnInit {
     if (!q || !this.allAnswered() || this.submitting()) return;
     this.submitting.set(true);
     this.submitError.set(null);
-    this.api.gradeQuiz(q._id, this.answers() as number[]).subscribe({
+    this.api.gradeQuiz(q._id, this.answers() as Answer[]).subscribe({
       next: (r) => {
         this.submitting.set(false);
         this.result.set(r);
