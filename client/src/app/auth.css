@@ -168,3 +168,25 @@ button[type='submit']:disabled {
 .swap a:hover {
   text-decoration: underline;
 }
+
+.forgot {
+  justify-self: end;
+  margin-top: -0.4rem;
+  font-size: 0.85rem;
+  color: var(--accent-2);
+  text-decoration: none;
+}
+
+.forgot:hover {
+  text-decoration: underline;
+}
+
+.ok {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.6rem;
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  font-size: 0.9rem;
+}
