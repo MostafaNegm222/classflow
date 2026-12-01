@@ -16,6 +16,9 @@ import { AuthService, authErrorMessage } from './auth';
         @if (q.description) {
           <p>{{ q.description }}</p>
         }
+        @if (q.instructor?.slug) {
+          <a class="byline" [routerLink]="['/instructors', q.instructor?.slug]">About the instructor</a>
+        }
       </header>
 
       @if (result(); as r) {
@@ -130,6 +133,18 @@ import { AuthService, authErrorMessage } from './auth';
     .head p {
       margin: 0;
       color: var(--muted);
+    }
+
+    .byline {
+      display: inline-block;
+      margin-top: 0.6rem;
+      font-size: 0.85rem;
+      color: var(--accent-2);
+      text-decoration: none;
+    }
+
+    .byline:hover {
+      text-decoration: underline;
     }
 
     .state {
