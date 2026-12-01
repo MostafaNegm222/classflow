@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { AuthService } from './auth';
 
@@ -11,6 +11,12 @@ import { AuthService } from './auth';
 })
 export class App {
   protected readonly auth = inject(AuthService);
+
+  protected readonly resent = signal(false);
+
+  protected resend(): void {
+    this.auth.resendVerification().subscribe({ next: () => this.resent.set(true) });
+  }
 
   protected logout(): void {
     this.auth.logout();
