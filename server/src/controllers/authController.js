@@ -50,4 +50,20 @@ async function me(req, res, next) {
   }
 }
 
-module.exports = { signup, login, googleLogin, forgotPassword, resetPassword, me };
+async function verifyEmail(req, res, next) {
+  try {
+    res.json(await authService.verifyEmail(req.body.token));
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function resendVerification(req, res, next) {
+  try {
+    res.json(await authService.resendVerification(req.user.id));
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { signup, login, googleLogin, forgotPassword, resetPassword, me, verifyEmail, resendVerification };
