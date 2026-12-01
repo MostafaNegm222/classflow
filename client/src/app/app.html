@@ -10,6 +10,14 @@
         <a class="nav-link" routerLink="/quizzes/new">New quiz</a>
         <a class="nav-link" routerLink="/profile">Profile</a>
       }
+      @if (u.role === 'trainee') {
+        <a class="nav-link" routerLink="/notifications">
+          Notifications
+          @if (api.unreadCount() > 0) {
+            <span class="badge" aria-label="unread notifications">{{ api.unreadCount() }}</span>
+          }
+        </a>
+      }
       <span class="user-chip" [title]="u.email">{{ u.name }}</span>
       <button type="button" class="nav-link" (click)="logout()">Log out</button>
     } @else {
