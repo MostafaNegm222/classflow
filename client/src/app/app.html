@@ -18,6 +18,16 @@
     }
   </nav>
 </header>
+@if (auth.user(); as u) {
+  @if (u.emailVerified === false) {
+    <div class="verify-banner" role="status">
+      <span>Please confirm your email address. Check your inbox for the link.</span>
+      <button type="button" class="nav-link" [disabled]="resent()" (click)="resend()">
+        {{ resent() ? 'Link sent' : 'Resend link' }}
+      </button>
+    </div>
+  }
+}
 <main class="content">
   <router-outlet />
 </main>
