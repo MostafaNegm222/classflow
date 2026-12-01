@@ -11,7 +11,7 @@ function setup(token: string | null) {
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => token } } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: (k: string) => (k === 'uid' ? 'u1' : token) } } } },
     ],
   });
   return TestBed.inject(HttpTestingController);
@@ -25,7 +25,7 @@ describe('VerifyEmail', () => {
     const f = TestBed.createComponent(VerifyEmail);
     f.detectChanges();
     const req = http.expectOne((r) => r.url.endsWith('/auth/verify-email'));
-    expect(req.request.body).toEqual({ token: 'tok' });
+    expect(req.request.body).toEqual({ uid: 'u1', token: 'tok' });
     req.flush({ user: { id: '1', name: 'A', email: 'a@b.c', role: 'trainee', emailVerified: true } });
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Your email is confirmed');
