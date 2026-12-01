@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from './api';
 import { AuthService, authErrorMessage } from './auth';
+import { resizeImageFile } from './avatar';
 
 @Component({
   selector: 'app-profile-edit',
@@ -23,6 +24,24 @@ import { AuthService, authErrorMessage } from './auth';
         @if (saved()) {
           <p class="saved" role="status">Profile saved.</p>
         }
+
+        <div class="avatar-row">
+          @if (avatarUrl()) {
+            <img class="avatar" [src]="avatarUrl()" alt="Your profile picture" />
+          } @else {
+            <span class="avatar placeholder" aria-hidden="true">{{ initial() }}</span>
+          }
+          <div class="avatar-actions">
+            <label class="file-btn">
+              {{ avatarUrl() ? 'Change picture' : 'Add a profile picture' }}
+              <input type="file" accept="image/png,image/jpeg,image/webp" (change)="pickAvatar($event)" />
+            </label>
+            @if (avatarUrl()) {
+              <button type="button" class="link" (click)="removeAvatar()">Remove</button>
+            }
+            <span class="note">PNG, JPEG or WebP. It is resized to 256 px. Save the profile to keep it.</span>
+          </div>
+        </div>
 
         <form [formGroup]="form" (ngSubmit)="submit()">
           <label>
@@ -52,6 +71,71 @@ import { AuthService, authErrorMessage } from './auth';
   `,
   styleUrl: './auth.css',
   styles: `
+    .avatar-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .avatar {
+      width: 5rem;
+      height: 5rem;
+      border-radius: 50%;
+      object-fit: cover;
+      flex: none;
+      border: 2px solid var(--surface-border);
+    }
+
+    .avatar.placeholder {
+      display: grid;
+      place-items: center;
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: #0b1023;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+    }
+
+    .avatar-actions {
+      display: grid;
+      gap: 0.4rem;
+      justify-items: start;
+    }
+
+    .file-btn {
+      position: relative;
+      padding: 0.5rem 1rem;
+      border-radius: 0.7rem;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .file-btn input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .link {
+      padding: 0;
+      border: none;
+      background: none;
+      color: #fca5a5;
+      font: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .note {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
     textarea {
       padding: 0.7rem 0.9rem;
       border-radius: 0.7rem;
@@ -92,6 +176,8 @@ export class ProfileEdit implements OnInit {
   protected readonly saved = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly profileSlug = signal<string | null>(null);
+  protected readonly avatarUrl = signal('');
+  protected readonly initial = () => (this.auth.user()?.name ?? '?').trim().charAt(0).toUpperCase();
 
   protected readonly form = this.fb.nonNullable.group({
     headline: [''],
@@ -104,6 +190,7 @@ export class ProfileEdit implements OnInit {
     this.api.getMyInstructorProfile().subscribe({
       next: (p) => {
         this.profileSlug.set(p.slug);
+        this.avatarUrl.set(p.avatarUrl ?? '');
         this.form.setValue({
           headline: p.headline ?? '',
           bio: p.bio ?? '',
@@ -114,6 +201,22 @@ export class ProfileEdit implements OnInit {
         // 404 means no profile yet: the form stays blank and saving creates it.
       },
     });
+  }
+
+  protected pickAvatar(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    this.error.set(null);
+    resizeImageFile(file).then(
+      (dataUrl) => this.avatarUrl.set(dataUrl),
+      (err: Error) => this.error.set(err.message),
+    );
+    input.value = '';
+  }
+
+  protected removeAvatar(): void {
+    this.avatarUrl.set('');
   }
 
   protected submit(): void {
@@ -127,7 +230,7 @@ export class ProfileEdit implements OnInit {
       .map((tag) => tag.trim())
       .filter((tag) => tag.length > 0);
     this.api
-      .upsertMyInstructorProfile({ headline: raw.headline, bio: raw.bio, expertise })
+      .upsertMyInstructorProfile({ headline: raw.headline, bio: raw.bio, expertise, avatarUrl: this.avatarUrl() })
       .subscribe({
         next: (p) => {
           this.busy.set(false);
