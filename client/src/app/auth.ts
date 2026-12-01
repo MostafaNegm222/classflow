@@ -7,9 +7,15 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
-  role: 'instructor' | 'trainee';
+  role: 'instructor' | 'trainee' | 'admin';
   slug?: string;
   emailVerified?: boolean;
+}
+
+export interface SignupResult {
+  needsVerification: boolean;
+  email: string;
+  message: string;
 }
 
 export interface AuthResponse {
@@ -28,10 +34,20 @@ export class AuthService {
   readonly user = signal<AuthUser | null>(this.loadUser());
   readonly loggedIn = computed(() => this.user() !== null);
 
-  signup(payload: { name: string; email: string; password: string; role: string }): Observable<AuthResponse> {
+  // Signing up does not log you in: the email must be confirmed first.
+  signup(payload: { name: string; email: string; password: string; role: string }): Observable<SignupResult> {
+    return this.http.post<SignupResult>(`${this.apiUrl}/signup`, payload);
+  }
+
+  googleLogin(idToken: string): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${this.apiUrl}/signup`, payload)
+      .post<AuthResponse>(`${this.apiUrl}/google`, { idToken })
       .pipe(tap((res) => this.saveSession(res)));
+  }
+
+  // For people who cannot log in yet. The answer is the same for any email.
+  resendLink(email: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.apiUrl}/resend-link`, { email });
   }
 
   login(payload: { email: string; password: string }): Observable<AuthResponse> {
@@ -44,12 +60,12 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.apiUrl}/forgot-password`, { email });
   }
 
-  resetPassword(token: string, password: string): Observable<{ message: string }> {
-    return this.http.post<{ message: string }>(`${this.apiUrl}/reset-password`, { token, password });
+  resetPassword(uid: string, token: string, password: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.apiUrl}/reset-password`, { uid, token, password });
   }
 
-  verifyEmail(token: string): Observable<{ user: AuthUser }> {
-    return this.http.post<{ user: AuthUser }>(`${this.apiUrl}/verify-email`, { token }).pipe(
+  verifyEmail(uid: string, token: string): Observable<{ user: AuthUser }> {
+    return this.http.post<{ user: AuthUser }>(`${this.apiUrl}/verify-email`, { uid, token }).pipe(
       tap((res) => {
         // Keep the stored session in sync once the email is confirmed.
         const current = this.user();
@@ -97,6 +113,14 @@ export class AuthService {
 }
 
 // Pull a human-readable message out of the API's error responses.
+export function authErrorCode(err: unknown): string | null {
+  if (err instanceof HttpErrorResponse) {
+    const body = err.error as { code?: string } | null;
+    if (body && typeof body === 'object' && body.code) return body.code;
+  }
+  return null;
+}
+
 export function authErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof HttpErrorResponse) {
     const body = err.error as { message?: string; error?: string } | string | null;
