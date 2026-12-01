@@ -9,6 +9,7 @@ export interface AuthUser {
   email: string;
   role: 'instructor' | 'trainee';
   slug?: string;
+  emailVerified?: boolean;
 }
 
 export interface AuthResponse {
@@ -37,6 +38,35 @@ export class AuthService {
     return this.http
       .post<AuthResponse>(`${this.apiUrl}/login`, payload)
       .pipe(tap((res) => this.saveSession(res)));
+  }
+
+  forgotPassword(email: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.apiUrl}/forgot-password`, { email });
+  }
+
+  resetPassword(token: string, password: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.apiUrl}/reset-password`, { token, password });
+  }
+
+  verifyEmail(token: string): Observable<{ user: AuthUser }> {
+    return this.http.post<{ user: AuthUser }>(`${this.apiUrl}/verify-email`, { token }).pipe(
+      tap((res) => {
+        // Keep the stored session in sync once the email is confirmed.
+        const current = this.user();
+        if (current && current.id === res.user.id) {
+          localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+          this.user.set(res.user);
+        }
+      }),
+    );
+  }
+
+  resendVerification(): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(
+      `${this.apiUrl}/resend-verification`,
+      {},
+      { headers: { Authorization: `Bearer ${this.token() ?? ''}` } },
+    );
   }
 
   logout(): void {
