@@ -138,4 +138,55 @@ describe('QuizDetail', () => {
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Quiz not found');
   });
+
+  it('lets a student answer multiple choice and short answer questions and shows the explanation', async () => {
+    seedLogin();
+    const fixture = TestBed.createComponent(QuizDetail);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url.endsWith('/quizzes/sample-quiz')).flush({
+      ...demoQuiz,
+      questions: [
+        { type: 'multiple', text: 'Pick primes', options: ['2', '4', '5'] },
+        { type: 'short', text: 'Name the runtime', options: [] },
+        { type: 'truefalse', text: 'Sky is green', options: ['True', 'False'] },
+      ],
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const c = fixture.componentInstance;
+
+    c['start']();
+    fixture.detectChanges();
+    const boxes = el.querySelectorAll('button[role="checkbox"]');
+    expect(boxes.length).toBe(3);
+    (boxes[0] as HTMLButtonElement).click();
+    (boxes[2] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(c['allAnswered']()).toBe(false);
+
+    const input = el.querySelector('input.short-input') as HTMLInputElement;
+    input.value = 'Node.js';
+    input.dispatchEvent(new Event('input'));
+    (el.querySelectorAll('button[role="radio"]')[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(c['allAnswered']()).toBe(true);
+
+    c['submit']();
+    const req = http.expectOne((r) => r.url.endsWith('/quizzes/quiz1/grade'));
+    expect(req.request.body).toEqual({ answers: [[0, 2], 'Node.js', 1] });
+    req.flush({
+      attemptId: 'a1',
+      total: 3,
+      correct: 3,
+      scorePercent: 100,
+      perQuestion: [
+        { question: 0, correct: true },
+        { question: 1, correct: true },
+        { question: 2, correct: true, explanation: 'Grass is green, the sky is blue.' },
+      ],
+    });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Grass is green, the sky is blue.');
+  });
 });
