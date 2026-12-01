@@ -1,13 +1,22 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AuthService, authErrorMessage } from './auth';
+import { GoogleButton } from './google-button';
 
 @Component({
   selector: 'app-signup',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, GoogleButton],
   template: `
     <section class="auth-card rise-in">
+      @if (sentTo(); as address) {
+        <h2>Check your email</h2>
+        <p class="ok" role="status">
+          We sent a confirmation link to <strong>{{ address }}</strong>. Click it, then log in.
+          The link works for 24 hours.
+        </p>
+        <p class="swap"><a routerLink="/login">Go to log in</a></p>
+      } @else {
       <h2>Create your account</h2>
       <p class="sub">Join ClassFlow as a trainee, or publish quizzes as an instructor.</p>
 
@@ -47,8 +56,10 @@ import { AuthService, authErrorMessage } from './auth';
           {{ busy() ? 'Creating account...' : 'Sign up' }}
         </button>
       </form>
+      <app-google-button />
 
       <p class="swap">Already have an account? <a routerLink="/login">Log in</a></p>
+      }
     </section>
   `,
   styleUrl: './auth.css',
@@ -56,9 +67,9 @@ import { AuthService, authErrorMessage } from './auth';
 export class Signup {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
 
   protected readonly busy = signal(false);
+  protected readonly sentTo = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
@@ -73,7 +84,10 @@ export class Signup {
     this.busy.set(true);
     this.error.set(null);
     this.auth.signup(this.form.getRawValue()).subscribe({
-      next: () => this.router.navigateByUrl('/'),
+      next: (res) => {
+        this.busy.set(false);
+        this.sentTo.set(res.email);
+      },
       error: (err) => {
         this.busy.set(false);
         this.error.set(authErrorMessage(err, 'Signup failed. Please try again.'));
