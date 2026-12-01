@@ -2,8 +2,10 @@ const Instructor = require("../models/Instructor");
 const Quiz = require("../models/Quiz");
 const QuizAttempt = require("../models/QuizAttempt");
 const ApiFeatures = require("../utils/apiFeatures");
+const { isCorrect } = require("../utils/grading");
+const followService = require("./followService");
 
-const INSTRUCTOR_PUBLIC_FIELDS = "headline slug";
+const INSTRUCTOR_PUBLIC_FIELDS = "headline slug avatarUrl";
 
 function fail(statusCode, message) {
   const err = new Error(message);
@@ -14,7 +16,11 @@ function fail(statusCode, message) {
 // The quiz shape takers are allowed to see: no correct answers.
 function publicQuiz(quiz) {
   const obj = quiz.toObject ? quiz.toObject() : { ...quiz };
-  obj.questions = (obj.questions || []).map(({ text, options }) => ({ text, options }));
+  obj.questions = (obj.questions || []).map(({ type, text, options }) => ({
+    type: type || "single",
+    text,
+    options,
+  }));
   return obj;
 }
 
@@ -54,7 +60,18 @@ async function createQuiz(userId, data = {}) {
   const { title, description, questions, published } = data;
   const quiz = new Quiz({ title, description, questions, published, instructor: profile._id });
   await quiz.save();
+  if (quiz.published) await notifyFollowers(profile._id, quiz);
   return quiz;
+}
+
+// Followers hear about a newly published quiz. A failure here must never
+// stop the instructor from publishing, so it is logged and swallowed.
+async function notifyFollowers(instructorId, quiz) {
+  try {
+    await followService.notifyNewQuiz(instructorId, quiz);
+  } catch (err) {
+    console.error("Could not notify followers:", err.message);
+  }
 }
 
 // Load a quiz and make sure this account owns it.
@@ -71,12 +88,15 @@ async function ownQuiz(userId, quizId) {
 // Update only the editable fields of an owned quiz.
 async function updateQuiz(userId, quizId, data = {}) {
   const quiz = await ownQuiz(userId, quizId);
+  const wasPublished = quiz.published;
   const { title, description, questions, published } = data;
   if (title !== undefined) quiz.title = title;
   if (description !== undefined) quiz.description = description;
   if (questions !== undefined) quiz.questions = questions;
   if (published !== undefined) quiz.published = published;
   await quiz.save();
+  // Only the draft -> published step announces the quiz, never a later edit.
+  if (!wasPublished && quiz.published) await notifyFollowers(quiz.instructor, quiz);
   return quiz;
 }
 
@@ -88,13 +108,14 @@ async function deleteQuiz(userId, quizId) {
 
 // Grade a submission against a published quiz and keep the attempt
 // so trainee progress and instructor dashboards have data to show.
-// answers: array of chosen option indexes, aligned with the quiz's questions.
+// answers: one entry per question: an option index, a list of indexes (multiple) or text (short).
 async function gradeQuiz(userId, quizId, answers = []) {
   const quiz = await Quiz.findById(quizId);
   if (!quiz || !quiz.published) throw fail(404, "Quiz not found");
   const perQuestion = quiz.questions.map((question, index) => ({
     question: index,
-    correct: answers[index] === question.correctIndex,
+    correct: isCorrect(question, answers[index]),
+    explanation: question.explanation || undefined,
   }));
   const correct = perQuestion.filter((q) => q.correct).length;
   const total = quiz.questions.length;
