@@ -29,6 +29,9 @@ import { ApiService, Quiz } from './api';
               <p>{{ quiz.description }}</p>
             }
             <span class="meta">{{ quiz.questions.length }} questions</span>
+            @if (quiz.instructor?.slug) {
+              <a class="byline" [routerLink]="['/instructors', quiz.instructor?.slug]">Instructor profile</a>
+            }
           </li>
         }
       </ul>
@@ -58,6 +61,22 @@ import { ApiService, Quiz } from './api';
       max-width: 34rem;
       color: var(--muted);
       font-size: 1.05rem;
+    }
+
+    .byline {
+      position: relative;
+      z-index: 1;
+      display: inline-block;
+      margin-top: 0.6rem;
+      margin-left: 0.6rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .byline:hover {
+      color: var(--accent-2);
+      text-decoration: underline;
     }
 
     .state {
