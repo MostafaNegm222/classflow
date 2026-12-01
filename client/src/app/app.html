@@ -6,6 +6,10 @@
   </a>
   <nav class="nav">
     @if (auth.user(); as u) {
+      @if (u.role === 'instructor') {
+        <a class="nav-link" routerLink="/quizzes/new">New quiz</a>
+        <a class="nav-link" routerLink="/profile">Profile</a>
+      }
       <span class="user-chip" [title]="u.email">{{ u.name }}</span>
       <button type="button" class="nav-link" (click)="logout()">Log out</button>
     } @else {
