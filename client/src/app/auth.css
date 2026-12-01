@@ -190,3 +190,7 @@ button[type='submit']:disabled {
   border: 1px solid rgba(52, 211, 153, 0.35);
   font-size: 0.9rem;
 }
+
+.policy h3 { margin: 1.2rem 0 0.3rem; font-size: 1rem; }
+.policy ul { padding-left: 1.2rem; }
+.policy p, .policy li { line-height: 1.5; }
