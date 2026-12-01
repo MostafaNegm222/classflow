@@ -17,8 +17,8 @@ const userSchema = new mongoose.Schema(
       },
     },
     googleId: { type: String, select: false },
-    role: { type: String, enum: ["instructor", "trainee"], default: "trainee" },
-    // Email verification: only a SHA-256 hash of the emailed token is stored.
+    role: { type: String, enum: ["instructor", "trainee", "admin"], default: "trainee" },
+    // Email verification: only a bcrypt hash of the emailed token is stored.
     emailVerified: { type: Boolean, default: false },
     emailVerificationToken: { type: String, select: false },
     emailVerificationExpires: { type: Date, select: false },
