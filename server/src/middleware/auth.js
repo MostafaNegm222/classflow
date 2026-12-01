@@ -12,6 +12,10 @@ async function protect(req, res, next) {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
     const user = await User.findById(payload.id);
     if (!user) return res.status(401).json({ message: "User no longer exists" });
+    // Tokens issued before the last password reset carry an older version.
+    if ((payload.tv || 0) !== (user.tokenVersion || 0)) {
+      return res.status(401).json({ message: "Session expired, please log in again" });
+    }
     req.user = user;
     next();
   } catch (err) {
