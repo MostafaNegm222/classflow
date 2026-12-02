@@ -41,6 +41,7 @@ describe('Signup', () => {
     http.expectOne((r) => r.url.endsWith('/auth/signup')).flush({ needsVerification: true, email: 'a@b.co', message: 'm' });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Check your email');
+    expect(fixture.nativeElement.textContent).toContain('spam or junk folder');
     expect(fixture.nativeElement.textContent).toContain('a@b.co');
     expect(localStorage.getItem('classflow_token')).toBeNull();
     http.verify();
