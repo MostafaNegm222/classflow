@@ -15,22 +15,34 @@ function fakeQuery() {
 }
 
 describe("ApiFeatures.filter", () => {
-  test("passes plain equality params through", () => {
+  test("passes plain equality params for allowed fields", () => {
     const q = fakeQuery();
-    new ApiFeatures(q, { role: "trainee" }).filter();
+    new ApiFeatures(q, { role: "trainee" }).filter(["role"]);
     expect(q.calls.find[0]).toEqual({ role: "trainee" });
   });
 
   test("converts gte/gt/lte/lt operators to Mongo operators", () => {
     const q = fakeQuery();
-    new ApiFeatures(q, { rating: { gte: "4", lt: "5" } }).filter();
+    new ApiFeatures(q, { rating: { gte: "4", lt: "5" } }).filter(["rating"]);
     expect(q.calls.find[0]).toEqual({ rating: { $gte: "4", $lt: "5" } });
   });
 
-  test("strips reserved keys so they are not treated as filters", () => {
+  test("ignores fields that are not on the allow list (cannot override published: true)", () => {
     const q = fakeQuery();
-    new ApiFeatures(q, { page: "2", sort: "name", limit: "5", fields: "name", search: "x", role: "trainee" }).filter();
+    new ApiFeatures(q, { published: "false", role: "trainee" }).filter(["role"]);
     expect(q.calls.find[0]).toEqual({ role: "trainee" });
+  });
+
+  test("filters nothing by default", () => {
+    const q = fakeQuery();
+    new ApiFeatures(q, { published: "false" }).filter();
+    expect(q.calls.find).toHaveLength(0);
+  });
+
+  test("drops Mongo operators other than gte/gt/lte/lt", () => {
+    const q = fakeQuery();
+    new ApiFeatures(q, { instructor: { $ne: "x", gte: "a" }, title: { $regex: ".*" } }).filter(["instructor", "title"]);
+    expect(q.calls.find[0]).toEqual({ instructor: { $gte: "a" } });
   });
 });
 
@@ -49,6 +61,40 @@ describe("ApiFeatures.search", () => {
     expect(condition.$or[0].name).toBeInstanceOf(RegExp);
     expect(condition.$or[2].slug).toBeInstanceOf(RegExp);
     expect(condition.$or[0].name.test("MONA")).toBe(true);
+  });
+});
+
+describe("ApiFeatures hardening", () => {
+  test("search escapes regex characters", () => {
+    const q = fakeQuery();
+    new ApiFeatures(q, { search: "(a+)+$" }).search(["name"]);
+    const re = q.calls.find[0].$or[0].name;
+    expect(re.test("(a+)+$")).toBe(true);
+    expect(re.test("aaaa")).toBe(false);
+  });
+
+  test("search ignores non-string values", () => {
+    const q = fakeQuery();
+    new ApiFeatures(q, { search: { $ne: "x" } }).search(["name"]);
+    expect(q.calls.find).toHaveLength(0);
+  });
+
+  test("fields cannot reveal hidden fields with a plus prefix", () => {
+    const q = fakeQuery();
+    new ApiFeatures(q, { fields: "+password,name" }).limitFields();
+    expect(q.calls.select).toHaveLength(0);
+  });
+
+  test("sort with odd characters falls back to newest first", () => {
+    const q = fakeQuery();
+    new ApiFeatures(q, { sort: "name;drop" }).sort();
+    expect(q.calls.sort[0]).toBe("-createdAt");
+  });
+
+  test("limit is capped at 100", () => {
+    const q = fakeQuery();
+    new ApiFeatures(q, { limit: "100000" }).paginate();
+    expect(q.calls.limit[0]).toBe(100);
   });
 });
 
@@ -98,7 +144,7 @@ describe("chaining", () => {
   test("filter().sort().paginate() runs on one query in order", () => {
     const q = fakeQuery();
     new ApiFeatures(q, { role: "trainee", sort: "name", page: "2", limit: "5" })
-      .filter().sort().paginate();
+      .filter(["role"]).sort().paginate();
     expect(q.calls.find[0]).toEqual({ role: "trainee" });
     expect(q.calls.sort[0]).toBe("name");
     expect(q.calls.skip[0]).toBe(5);
