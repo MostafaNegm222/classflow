@@ -146,6 +146,23 @@ describe("resending verification", () => {
   });
 });
 
+describe("input type checks (NoSQL operator injection)", () => {
+  test("login rejects an object in place of the email", async () => {
+    await expect(authService.login({ email: { $ne: null }, password: "secret1" })).rejects.toMatchObject({ statusCode: 400 });
+  });
+  test("login rejects an object in place of the password", async () => {
+    await expect(authService.login({ email: "a@b.c", password: { $ne: "" } })).rejects.toMatchObject({ statusCode: 400 });
+  });
+  test("signup rejects a malformed or multi-recipient email", async () => {
+    for (const bad of ["not-an-email", "a@b.co, c@d.co", "a@b.co\r\nBcc: x@y.co"]) {
+      await expect(authService.signup({ name: "A", email: bad, password: "secret1" })).rejects.toMatchObject({ statusCode: 400 });
+    }
+  });
+  test("signup rejects an object email", async () => {
+    await expect(authService.signup({ name: "A", email: { $gt: "" }, password: "secret1" })).rejects.toMatchObject({ statusCode: 400 });
+  });
+});
+
 describe("login", () => {
   test("REQUIRE_EMAIL_VERIFICATION=false lets an unverified account in (rollout switch)", async () => {
     process.env.REQUIRE_EMAIL_VERIFICATION = "false";
