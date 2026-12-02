@@ -9,7 +9,7 @@ async function protect(req, res, next) {
     return res.status(401).json({ message: "Not logged in" });
   }
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
     const user = await User.findById(payload.id);
     if (!user) return res.status(401).json({ message: "User no longer exists" });
     // Tokens issued before the last password reset carry an older version.
