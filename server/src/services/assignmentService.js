@@ -25,7 +25,7 @@ async function listAssignments(queryString) {
     INSTRUCTOR_PUBLIC_FIELDS
   );
   const features = new ApiFeatures(baseQuery, queryString)
-    .filter()
+    .filter(["instructor"])
     .search(["title", "brief"])
     .sort()
     .limitFields()
