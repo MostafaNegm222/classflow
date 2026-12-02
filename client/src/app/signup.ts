@@ -15,6 +15,9 @@ import { GoogleButton } from './google-button';
           We sent a confirmation link to <strong>{{ address }}</strong>. Click it, then log in.
           The link works for 24 hours.
         </p>
+        <p class="sub" data-testid="spam-hint">
+          Can't find it? Check your spam or junk folder, and mark it as not spam.
+        </p>
         <p class="swap"><a routerLink="/login">Go to log in</a></p>
       } @else {
       <h2>Create your account</h2>
