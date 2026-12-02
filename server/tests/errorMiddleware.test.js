@@ -40,6 +40,34 @@ describe("errorHandler", () => {
     const err = new Error("boom");
     err.code = "ECONNRESET";
     errorHandler(err, {}, r, () => {});
-    expect(r.body).toEqual({ message: "boom" });
+    expect(r.body).toEqual({ message: "Something went wrong" });
+  });
+
+  test("never leaks internal error text on a 500", () => {
+    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const r = res();
+    errorHandler(new Error("connect ECONNREFUSED cluster0.example.mongodb.net:27017"), {}, r, () => {});
+    expect(r.statusCode).toBe(500);
+    expect(JSON.stringify(r.body)).not.toMatch(/mongodb|ECONNREFUSED/);
+    spy.mockRestore();
+  });
+
+  test("malformed JSON gets a fixed message, not the parser text", () => {
+    const r = res();
+    const err = new SyntaxError("Unexpected token b in JSON at position 1");
+    err.type = "entity.parse.failed";
+    err.statusCode = 400;
+    errorHandler(err, {}, r, () => {});
+    expect(r.statusCode).toBe(400);
+    expect(r.body).toEqual({ message: "Malformed JSON" });
+  });
+
+  test("maps a bad id (CastError) to a 400", () => {
+    const r = res();
+    const err = new Error("Cast to ObjectId failed for value");
+    err.name = "CastError";
+    errorHandler(err, {}, r, () => {});
+    expect(r.statusCode).toBe(400);
+    expect(r.body.message).toBe("Invalid value in the request");
   });
 });
