@@ -35,7 +35,7 @@ async function ownInstructorProfile(userId) {
 async function listQuizzes(queryString) {
   const baseQuery = Quiz.find({ published: true }).populate("instructor", INSTRUCTOR_PUBLIC_FIELDS);
   const features = new ApiFeatures(baseQuery, queryString)
-    .filter()
+    .filter(["instructor"])
     .search(["title", "description"])
     .sort()
     .limitFields()
