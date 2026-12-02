@@ -13,7 +13,7 @@ function fail(statusCode, message) {
 async function listInstructors(queryString) {
   const baseQuery = Instructor.find().populate("user", USER_PUBLIC_FIELDS);
   const features = new ApiFeatures(baseQuery, queryString)
-    .filter()
+    .filter(["slug"])
     .search(["headline", "bio"])
     .sort()
     .limitFields()
