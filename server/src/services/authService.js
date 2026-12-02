@@ -9,6 +9,7 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 function signToken(user) {
   return jwt.sign({ id: user._id, role: user.role, tv: user.tokenVersion || 0 }, process.env.JWT_SECRET, {
+    algorithm: "HS256",
     expiresIn: process.env.JWT_EXPIRES_IN || "7d",
   });
 }
@@ -49,6 +50,11 @@ async function sendFreshVerification(user) {
   await sendVerificationEmail(user.email, verifyUrl(user, raw));
 }
 
+// Emails from request bodies must be plain strings; an object here would be a query operator.
+function cleanEmail(value) {
+  return typeof value === "string" ? value.toLowerCase().trim() : "";
+}
+
 function fail(statusCode, message, code) {
   const err = new Error(message);
   err.statusCode = statusCode;
@@ -56,7 +62,14 @@ function fail(statusCode, message, code) {
   return err;
 }
 
-async function signup({ name, email, password, role }) {
+async function signup({ name, email, password, role } = {}) {
+  email = cleanEmail(email);
+  if (!email || typeof name !== "string" || !name.trim() || typeof password !== "string") {
+    throw fail(400, "Name, email and password are required");
+  }
+  if (email.length > 254 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email)) {
+    throw fail(400, "Please enter a valid email address");
+  }
   const exists = await User.findOne({ email });
   if (exists) throw fail(409, "Email already registered");
   const { raw, hash } = await newToken();
@@ -92,7 +105,7 @@ async function resendVerification(userId) {
 // Public version for people who cannot log in yet. Always answers the same
 // way so it never reveals which emails have accounts.
 async function resendVerificationByEmail(email) {
-  const user = await User.findOne({ email: String(email || "").toLowerCase().trim() }).select(
+  const user = await User.findOne({ email: cleanEmail(email) }).select(
     "+emailVerificationExpires"
   );
   const neutral = { message: "If this account needs confirming, a new link is on its way." };
@@ -128,7 +141,9 @@ async function verifyEmail(userId, token) {
   return { user: publicUser(user) };
 }
 
-async function login({ email, password }) {
+async function login({ email, password } = {}) {
+  email = cleanEmail(email);
+  if (!email || typeof password !== "string") throw fail(400, "Email and password are required");
   const user = await User.findOne({ email }).select("+password +emailVerificationExpires");
   if (!user || !user.password || !(await user.comparePassword(password))) {
     throw fail(401, "Wrong email or password");
@@ -149,12 +164,14 @@ async function login({ email, password }) {
 
 // Verify the Google ID token from the client, then find or create the user.
 async function googleLogin(idToken) {
-  if (!idToken) throw fail(400, "Missing Google idToken");
+  if (!idToken || typeof idToken !== "string") throw fail(400, "Missing Google idToken");
   const ticket = await googleClient.verifyIdToken({
     idToken,
     audience: process.env.GOOGLE_CLIENT_ID,
   });
-  const { sub: googleId, email, name } = ticket.getPayload();
+  const { sub: googleId, email, name, email_verified: emailOk } = ticket.getPayload();
+  // Only trust an address Google itself has verified (it is used to link accounts).
+  if (!email || emailOk === false) throw fail(401, "Your Google email is not verified");
   let user = await User.findOne({ email });
   if (!user) {
     user = await User.create({ name, email, googleId, emailVerified: true });
@@ -168,6 +185,8 @@ async function googleLogin(idToken) {
 
 // Always succeed from the caller's view: never reveal whether the email exists.
 async function forgotPassword(email) {
+  email = cleanEmail(email);
+  if (!email) return;
   const user = await User.findOne({ email });
   if (!user) return;
   const { raw, hash } = await newToken();
@@ -179,6 +198,7 @@ async function forgotPassword(email) {
 }
 
 async function resetPassword(userId, token, newPassword) {
+  if (typeof newPassword !== "string") throw fail(400, "A new password is required");
   const user = await findByIdSafe(userId, "+passwordResetToken +passwordResetExpires");
   const ok =
     user &&
