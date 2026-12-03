@@ -7,6 +7,7 @@ ClassFlow is a portfolio project. This file lists what is protected, what is not
 - Login is refused until the email is verified (switchable with `REQUIRE_EMAIL_VERIFICATION=false` for a rollout; the default is on).
 - JWTs are signed with HS256 and verified with the algorithm pinned. A password reset invalidates older sessions.
 - Admin routes need a logged-in account with the `admin` role. Nobody can pick `admin` at signup.
+- Admin actions (verify, edit profile, delete user, manage any quiz) go through `/api/admin`, which checks the role on the server for every route. Admins cannot delete admin accounts or change roles, and they never see or set passwords: a password reset is an email to the account owner. The `/admin` page in the client is only a convenience; hiding it does not protect anything, the API does.
 - Request input is stripped of Mongo operator keys (`$ne`, `$where`) and emails and passwords must be plain strings.
 - List endpoints accept only allow-listed filters, escape the search text, reject `+field` selections and cap page size at 100.
 - Unexpected server errors return a generic message; details go to the server log only.
