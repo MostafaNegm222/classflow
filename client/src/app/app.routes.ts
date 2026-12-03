@@ -11,6 +11,7 @@ import { InstructorProfilePage } from './instructor-profile';
 import { ProfileEdit } from './profile-edit';
 import { Notifications } from './notifications';
 import { Privacy } from './privacy';
+import { Admin } from './admin';
 
 export const routes: Routes = [
   { path: '', component: QuizList },
@@ -20,6 +21,7 @@ export const routes: Routes = [
   { path: 'reset-password', component: ResetPassword },
   { path: 'verify-email', component: VerifyEmail },
   { path: 'privacy', component: Privacy },
+  { path: 'admin', component: Admin },
   { path: 'profile', component: ProfileEdit },
   { path: 'notifications', component: Notifications },
   { path: 'instructors/:slug', component: InstructorProfilePage },
