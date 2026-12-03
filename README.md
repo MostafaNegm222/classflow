@@ -4,7 +4,7 @@
 
 A lightweight classroom platform for instructors and trainees, built to put class content, quizzes and progress tracking in one place. Instructors manage quizzes with automatic grading; trainees take published quizzes and get their score instantly.
 
-**Status:** In active development. The API, Docker setup, quizzes and assignments are working. The Angular frontend (`client/`) is started: browsing the published quiz catalog works against the local API; login and quiz-taking screens are next.
+**Status:** In active development. The API, Docker setup, quizzes, assignments and email-verified accounts work. The Angular frontend (`client/`) has the quiz catalog, signup, login, password reset, quiz creation and taking, instructor profiles, notifications and an admin page; progress dashboards are still planned.
 
 ## 2. Technologies and Versions
 
@@ -58,15 +58,16 @@ Server `.env` (listed in `server/.env.example` with example values; no secrets a
 ## 6. Usage and Main Features
 
 - **Auth**: email/password signup and login, Google sign-in, forgot/reset password by email, JWT-based sessions with instructor and trainee roles.
+- **Admin page** (`/admin`, admin accounts only): list students and instructors separately, verify an email by hand, edit a profile, email the owner a password reset link (admins never see or set passwords), delete an account (with a confirm step), and manage any quiz: edit title, description and published state, add, edit or remove questions, delete the quiz. Every `/api/admin` route checks the admin role on the server. Admin accounts are created by hand (`server/scripts/bootstrapAdmin.js` or by changing `role` in the database); nobody can pick `admin` at signup.
 - **Instructor profiles**: list and search instructors, and view each instructor's public profile.
 - **Quizzes**: instructors create, publish, edit and delete quizzes with objective questions; visitors see published quizzes without the answers; logged-in users submit their answers and get automatic grading with their score.
 - Server code follows a layered structure: routes -> controllers -> services -> Mongoose models, with a shared API features helper (filter/search/sort/pagination) and central error handling.
 
-Still planned: progress dashboards, submission grading, and the remaining frontend screens (login, taking quizzes, instructor dashboards).
+Still planned: progress dashboards and submission grading screens.
 
 ## 7. Screenshots / Demo
 
-The API is deployed on Vercel: https://classflow-peach.vercel.app (health check: `/api/health`). It uses a MongoDB Atlas cluster with a dedicated database (`classflow_prod`) and an Atlas user limited to that database. The Angular client is not deployed yet; run it locally against the local API.
+The API is deployed on Vercel: https://classflow-peach.vercel.app (health check: `/api/health`). It uses a MongoDB Atlas cluster with a dedicated database (`classflow_prod`) and an Atlas user limited to that database. The Angular client is deployed on Vercel too: https://classflow-app-woad.vercel.app (it talks to that API); you can also run it locally against a local API.
 
 ## 8. Running Tests
 
