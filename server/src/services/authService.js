@@ -232,4 +232,5 @@ module.exports = {
   verifyEmail,
   resendVerification,
   resendVerificationByEmail,
+  sendFreshVerification,
 };
