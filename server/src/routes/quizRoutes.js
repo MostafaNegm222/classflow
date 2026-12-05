@@ -7,6 +7,7 @@ const router = express.Router();
 router.get("/", quizController.list);
 // "/my/attempts" is registered before "/:slug" so "my" is never read as a slug.
 router.get("/my/attempts", protect, quizController.myAttempts);
+router.get("/my/progress", protect, quizController.myProgress);
 router.post("/", protect, requireRole("instructor"), quizController.create);
 router.post("/:id/grade", protect, quizController.grade);
 router.get("/:id/attempts", protect, requireRole("instructor"), quizController.quizAttempts);
