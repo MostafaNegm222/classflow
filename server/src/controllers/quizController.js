@@ -57,6 +57,14 @@ async function myAttempts(req, res, next) {
   }
 }
 
+async function myProgress(req, res, next) {
+  try {
+    res.json(await quizService.myProgress(req.user.id));
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function quizAttempts(req, res, next) {
   try {
     res.json(await quizService.listQuizAttemptsForOwner(req.user.id, req.params.id));
@@ -65,4 +73,4 @@ async function quizAttempts(req, res, next) {
   }
 }
 
-module.exports = { list, getBySlug, create, update, remove, grade, myAttempts, quizAttempts };
+module.exports = { list, getBySlug, create, update, remove, grade, myAttempts, myProgress, quizAttempts };
