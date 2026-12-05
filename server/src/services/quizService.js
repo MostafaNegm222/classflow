@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Instructor = require("../models/Instructor");
 const Quiz = require("../models/Quiz");
 const QuizAttempt = require("../models/QuizAttempt");
@@ -140,6 +141,49 @@ async function listMyAttempts(userId, queryString = {}) {
 }
 
 // Every attempt on one quiz, visible only to the instructor who owns it.
+
+// A trainee's progress in one call: every quiz they have attempted, their best
+// and latest score, and the totals a progress dashboard needs.
+async function myProgress(userId) {
+  if (!mongoose.Types.ObjectId.isValid(String(userId))) throw fail(400, "Invalid user id");
+  const rows = await QuizAttempt.aggregate([
+    { $match: { user: new mongoose.Types.ObjectId(String(userId)) } },
+    // Newest first, so $first in the group below is the latest attempt.
+    { $sort: { createdAt: -1 } },
+    {
+      $group: {
+        _id: "$quiz",
+        attempts: { $sum: 1 },
+        bestScore: { $max: "$scorePercent" },
+        lastScore: { $first: "$scorePercent" },
+        lastAttemptAt: { $first: "$createdAt" },
+      },
+    },
+    { $lookup: { from: "quizzes", localField: "_id", foreignField: "_id", as: "quiz" } },
+    { $unwind: { path: "$quiz", preserveNullAndEmptyArrays: true } },
+    {
+      $project: {
+        _id: 0,
+        quizId: "$_id",
+        title: { $ifNull: ["$quiz.title", "Deleted quiz"] },
+        slug: { $ifNull: ["$quiz.slug", null] },
+        attempts: 1,
+        bestScore: 1,
+        lastScore: 1,
+        lastAttemptAt: 1,
+      },
+    },
+    { $sort: { lastAttemptAt: -1 } },
+  ]);
+
+  const totalAttempts = rows.reduce((sum, row) => sum + row.attempts, 0);
+  const averageBestScore = rows.length
+    ? Math.round((rows.reduce((sum, row) => sum + row.bestScore, 0) / rows.length) * 10) / 10
+    : 0;
+
+  return { totalQuizzes: rows.length, totalAttempts, averageBestScore, quizzes: rows };
+}
+
 async function listQuizAttemptsForOwner(userId, quizId) {
   const profile = await ownInstructorProfile(userId);
   const quiz = await Quiz.findById(quizId);
@@ -161,5 +205,6 @@ module.exports = {
   deleteQuiz,
   gradeQuiz,
   listMyAttempts,
+  myProgress,
   listQuizAttemptsForOwner,
 };
