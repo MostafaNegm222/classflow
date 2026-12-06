@@ -4,7 +4,7 @@
 
 A lightweight classroom platform for instructors and trainees, built to put class content, quizzes and progress tracking in one place. Instructors manage quizzes with automatic grading; trainees take published quizzes and get their score instantly.
 
-**Status:** In active development. The API, Docker setup, quizzes, assignments and email-verified accounts work. The Angular frontend (`client/`) has the quiz catalog, signup, login, password reset, quiz creation and taking, instructor profiles, notifications and an admin page; the progress API is in place, its client screen is still planned.
+**Status:** In active development. The API, Docker setup, quizzes, assignments and email-verified accounts work. The Angular frontend (`client/`) has the quiz catalog, signup, login, password reset, quiz creation and taking, instructor profiles, notifications, an admin page and the trainee progress screen.
 
 ## 2. Technologies and Versions
 
@@ -61,10 +61,10 @@ Server `.env` (listed in `server/.env.example` with example values; no secrets a
 - **Admin page** (`/admin`, admin accounts only): list students and instructors separately, verify an email by hand, edit a profile, email the owner a password reset link (admins never see or set passwords), delete an account (with a confirm step), and manage any quiz: edit title, description and published state, add, edit or remove questions, delete the quiz. Every `/api/admin` route checks the admin role on the server. Admin accounts are created by hand (`server/scripts/bootstrapAdmin.js` or by changing `role` in the database); nobody can pick `admin` at signup.
 - **Instructor profiles**: list and search instructors, and view each instructor's public profile.
 - **Quizzes**: instructors create, publish, edit and delete quizzes with objective questions; visitors see published quizzes without the answers; logged-in users submit their answers and get automatic grading with their score.
-- **Progress**: a logged-in trainee gets their progress in one call (`GET /api/quizzes/my/progress`): per quiz, the number of attempts, best score, latest score and the date of the last attempt, plus the totals and the average of their best scores. Quizzes that were deleted after an attempt still appear, marked as a deleted quiz.
+- **Progress**: a logged-in trainee gets their progress in one call (`GET /api/quizzes/my/progress`): per quiz, the number of attempts, best score, latest score and the date of the last attempt, plus the totals and the average of their best scores. Quizzes that were deleted after an attempt still appear, marked as a deleted quiz. The `/progress` screen shows the totals and the same per-quiz table, and keeps deleted quizzes in the list without a link.
 - Server code follows a layered structure: routes -> controllers -> services -> Mongoose models, with a shared API features helper (filter/search/sort/pagination) and central error handling.
 
-Still planned: progress dashboards and submission grading screens.
+Still planned: submission grading screens.
 
 ## 7. Screenshots / Demo
 
