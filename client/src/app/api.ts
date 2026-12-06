@@ -72,6 +72,23 @@ export interface NewQuizQuestion {
   explanation?: string;
 }
 
+export interface ProgressRow {
+  quizId: string;
+  title: string;
+  slug: string | null;
+  attempts: number;
+  bestScore: number;
+  lastScore: number;
+  lastAttemptAt: string;
+}
+
+export interface TraineeProgress {
+  totalQuizzes: number;
+  totalAttempts: number;
+  averageBestScore: number;
+  quizzes: ProgressRow[];
+}
+
 export interface NewQuizPayload {
   title: string;
   description: string;
@@ -163,6 +180,12 @@ export class ApiService {
 
   getNotifications(): Observable<NotificationList> {
     return this.http.get<NotificationList>(`${API_URL}/notifications`, {
+      headers: this.authHeaders,
+    });
+  }
+
+  getMyProgress(): Observable<TraineeProgress> {
+    return this.http.get<TraineeProgress>(`${API_URL}/quizzes/my/progress`, {
       headers: this.authHeaders,
     });
   }
