@@ -1,5 +1,10 @@
 jest.mock("../src/models/Instructor", () => ({ findOne: jest.fn() }));
-jest.mock("../src/models/Submission", () => ({ create: jest.fn(), find: jest.fn(), findOne: jest.fn() }));
+jest.mock("../src/models/Submission", () => ({
+  create: jest.fn(),
+  find: jest.fn(),
+  findOne: jest.fn(),
+  findById: jest.fn(),
+}));
 jest.mock("../src/models/Assignment", () => {
   function MockAssignment(data) {
     Object.assign(this, data);
@@ -216,5 +221,103 @@ describe("listAssignmentSubmissionsForOwner", () => {
 
     expect(Submission.find).toHaveBeenCalledWith({ assignment: "assignment-1" });
     expect(result.count).toBe(2);
+  });
+});
+
+describe("gradeSubmission", () => {
+  function pendingSubmission() {
+    return {
+      _id: "submission-1",
+      assignment: "assignment-1",
+      grade: null,
+      feedback: "",
+      gradedAt: null,
+      save: jest.fn().mockResolvedValue(undefined),
+    };
+  }
+
+  test("saves the grade and trimmed feedback for the assignment owner", async () => {
+    Instructor.findOne.mockResolvedValue({ _id: "instructor-1" });
+    const submission = pendingSubmission();
+    Submission.findById.mockResolvedValue(submission);
+    Assignment.findById.mockResolvedValue({ _id: "assignment-1", instructor: "instructor-1" });
+
+    const result = await assignmentService.gradeSubmission("user-1", "submission-1", {
+      grade: 88,
+      feedback: "  Clear write-up  ",
+    });
+
+    expect(Submission.findById).toHaveBeenCalledWith("submission-1");
+    expect(submission.grade).toBe(88);
+    expect(submission.feedback).toBe("Clear write-up");
+    expect(submission.gradedAt).toBeInstanceOf(Date);
+    expect(submission.save).toHaveBeenCalledTimes(1);
+    expect(result).toBe(submission);
+  });
+
+  test("keeps the existing feedback when only a grade is sent", async () => {
+    Instructor.findOne.mockResolvedValue({ _id: "instructor-1" });
+    const submission = pendingSubmission();
+    submission.feedback = "Already written";
+    Submission.findById.mockResolvedValue(submission);
+    Assignment.findById.mockResolvedValue({ _id: "assignment-1", instructor: "instructor-1" });
+
+    await assignmentService.gradeSubmission("user-1", "submission-1", { grade: 70 });
+
+    expect(submission.grade).toBe(70);
+    expect(submission.feedback).toBe("Already written");
+  });
+
+  test("accepts the 0 and 100 edges", async () => {
+    Instructor.findOne.mockResolvedValue({ _id: "instructor-1" });
+    Assignment.findById.mockResolvedValue({ _id: "assignment-1", instructor: "instructor-1" });
+
+    for (const grade of [0, 100]) {
+      const submission = pendingSubmission();
+      Submission.findById.mockResolvedValue(submission);
+      await assignmentService.gradeSubmission("user-1", "submission-1", { grade });
+      expect(submission.grade).toBe(grade);
+    }
+  });
+
+  test("rejects grades outside 0-100 and non-numbers with 400", async () => {
+    Instructor.findOne.mockResolvedValue({ _id: "instructor-1" });
+    Assignment.findById.mockResolvedValue({ _id: "assignment-1", instructor: "instructor-1" });
+    const submission = pendingSubmission();
+    Submission.findById.mockResolvedValue(submission);
+
+    for (const grade of [-1, 101, "abc", null, undefined, ""]) {
+      await expect(
+        assignmentService.gradeSubmission("user-1", "submission-1", { grade })
+      ).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(submission.save).not.toHaveBeenCalled();
+  });
+
+  test("rejects grading on an assignment the instructor does not own", async () => {
+    Instructor.findOne.mockResolvedValue({ _id: "instructor-1" });
+    Submission.findById.mockResolvedValue(pendingSubmission());
+    Assignment.findById.mockResolvedValue({ _id: "assignment-1", instructor: "someone-else" });
+
+    await expect(
+      assignmentService.gradeSubmission("user-1", "submission-1", { grade: 80 })
+    ).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  test("returns 404 for an unknown submission", async () => {
+    Instructor.findOne.mockResolvedValue({ _id: "instructor-1" });
+    Submission.findById.mockResolvedValue(null);
+
+    await expect(
+      assignmentService.gradeSubmission("user-1", "missing", { grade: 80 })
+    ).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  test("requires an instructor profile", async () => {
+    Instructor.findOne.mockResolvedValue(null);
+
+    await expect(
+      assignmentService.gradeSubmission("user-1", "submission-1", { grade: 80 })
+    ).rejects.toMatchObject({ statusCode: 403 });
   });
 });
