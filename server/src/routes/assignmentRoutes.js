@@ -10,6 +10,8 @@ router.get("/my/submissions", protect, assignmentController.mySubmissions);
 router.post("/", protect, requireRole("instructor"), assignmentController.create);
 router.post("/:id/submit", protect, assignmentController.submit);
 router.get("/:id/submissions", protect, requireRole("instructor"), assignmentController.assignmentSubmissions);
+// Grading hangs off the submission, not the assignment: /submissions/:id/grade.
+router.put("/submissions/:id/grade", protect, requireRole("instructor"), assignmentController.gradeSubmission);
 router.put("/:id", protect, requireRole("instructor"), assignmentController.update);
 router.delete("/:id", protect, requireRole("instructor"), assignmentController.remove);
 router.get("/:slug", assignmentController.getBySlug);
