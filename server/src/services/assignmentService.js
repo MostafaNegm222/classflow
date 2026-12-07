@@ -122,6 +122,32 @@ async function listAssignmentSubmissionsForOwner(userId, assignmentId) {
   return { count: submissions.length, submissions };
 }
 
+// Grade one submission. Only the instructor who owns the assignment can grade
+// it, and the grade is a number from 0 to 100. Grading again overwrites the
+// previous grade and stamps a new gradedAt.
+async function gradeSubmission(userId, submissionId, data = {}) {
+  const profile = await ownInstructorProfile(userId);
+  const submission = await Submission.findById(submissionId);
+  if (!submission) throw fail(404, "Submission not found");
+  const assignment = await Assignment.findById(submission.assignment);
+  if (!assignment) throw fail(404, "Assignment not found");
+  if (assignment.instructor.toString() !== profile._id.toString()) {
+    throw fail(403, "You can only grade submissions on your own assignments");
+  }
+  const hasGrade = data.grade !== undefined && data.grade !== null && data.grade !== "";
+  const grade = hasGrade ? Number(data.grade) : NaN;
+  if (!Number.isFinite(grade) || grade < 0 || grade > 100) {
+    throw fail(400, "A grade between 0 and 100 is required");
+  }
+  submission.grade = grade;
+  if (data.feedback !== undefined) {
+    submission.feedback = String(data.feedback ?? "").trim();
+  }
+  submission.gradedAt = new Date();
+  await submission.save();
+  return submission;
+}
+
 module.exports = {
   listAssignments,
   getAssignmentBySlug,
@@ -131,4 +157,5 @@ module.exports = {
   submitAssignment,
   listMySubmissions,
   listAssignmentSubmissionsForOwner,
+  gradeSubmission,
 };
