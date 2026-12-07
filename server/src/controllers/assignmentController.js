@@ -65,4 +65,22 @@ async function assignmentSubmissions(req, res, next) {
   }
 }
 
-module.exports = { list, getBySlug, create, update, remove, submit, mySubmissions, assignmentSubmissions };
+async function gradeSubmission(req, res, next) {
+  try {
+    res.json(await assignmentService.gradeSubmission(req.user.id, req.params.id, req.body));
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = {
+  list,
+  getBySlug,
+  create,
+  update,
+  remove,
+  submit,
+  mySubmissions,
+  assignmentSubmissions,
+  gradeSubmission,
+};
