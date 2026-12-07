@@ -89,6 +89,33 @@ export interface TraineeProgress {
   quizzes: ProgressRow[];
 }
 
+export interface Assignment {
+  _id: string;
+  title: string;
+  brief: string;
+  slug: string;
+  dueDate?: string | null;
+  published?: boolean;
+  instructor?: { headline?: string; slug?: string };
+}
+
+// One trainee's own submission. assignment is populated on the list endpoint.
+export interface MySubmission {
+  _id: string;
+  text: string;
+  link: string;
+  createdAt: string;
+  grade: number | null;
+  feedback: string;
+  gradedAt: string | null;
+  assignment: { _id: string; title: string; slug: string; dueDate?: string | null } | string;
+}
+
+export interface MySubmissionList {
+  count: number;
+  submissions: MySubmission[];
+}
+
 export interface NewQuizPayload {
   title: string;
   description: string;
@@ -99,6 +126,11 @@ export interface NewQuizPayload {
 interface QuizListResponse {
   count: number;
   quizzes: Quiz[];
+}
+
+interface AssignmentListResponse {
+  count: number;
+  assignments: Assignment[];
 }
 
 // Development points at the local Express server; the production build
@@ -186,6 +218,27 @@ export class ApiService {
 
   getMyProgress(): Observable<TraineeProgress> {
     return this.http.get<TraineeProgress>(`${API_URL}/quizzes/my/progress`, {
+      headers: this.authHeaders,
+    });
+  }
+
+  getAssignments(): Observable<AssignmentListResponse> {
+    return this.http.get<AssignmentListResponse>(`${API_URL}/assignments`);
+  }
+
+  submitAssignment(
+    assignmentId: string,
+    work: { text: string; link: string },
+  ): Observable<{ submissionId: string; resubmitted: boolean }> {
+    return this.http.post<{ submissionId: string; resubmitted: boolean }>(
+      `${API_URL}/assignments/${assignmentId}/submit`,
+      work,
+      { headers: this.authHeaders },
+    );
+  }
+
+  getMySubmissions(): Observable<MySubmissionList> {
+    return this.http.get<MySubmissionList>(`${API_URL}/assignments/my/submissions`, {
       headers: this.authHeaders,
     });
   }
