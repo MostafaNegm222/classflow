@@ -5,6 +5,7 @@
     <h1>ClassFlow</h1>
   </a>
   <nav class="nav">
+    <a class="nav-link" routerLink="/assignments">Assignments</a>
     @if (auth.user(); as u) {
       @if (u.role === 'instructor') {
         <a class="nav-link" routerLink="/quizzes/new">New quiz</a>
