@@ -321,3 +321,40 @@ describe("gradeSubmission", () => {
     ).rejects.toMatchObject({ statusCode: 403 });
   });
 });
+
+describe("listMyAssignments", () => {
+  test("returns the instructor's assignments with submission and graded counts", async () => {
+    Instructor.findOne.mockResolvedValue({ _id: "instructor-1" });
+    Assignment.find.mockReturnValue(
+      fakeQuery([
+        { _id: "assignment-1", title: "Build a REST API", published: true },
+        { _id: "assignment-2", title: "Write tests", published: false },
+        { _id: "assignment-3", title: "Nothing yet", published: false },
+      ])
+    );
+    Submission.find.mockReturnValue(
+      fakeQuery([
+        { assignment: "assignment-1", grade: 90 },
+        { assignment: "assignment-1", grade: null },
+        { assignment: "assignment-2", grade: 0 },
+      ])
+    );
+
+    const result = await assignmentService.listMyAssignments("user-1");
+
+    expect(Assignment.find).toHaveBeenCalledWith({ instructor: "instructor-1" });
+    expect(result.count).toBe(3);
+    expect(result.assignments[0]).toMatchObject({ title: "Build a REST API", submissions: 2, graded: 1 });
+    // A grade of 0 still counts as graded.
+    expect(result.assignments[1]).toMatchObject({ title: "Write tests", submissions: 1, graded: 1 });
+    expect(result.assignments[2]).toMatchObject({ title: "Nothing yet", submissions: 0, graded: 0 });
+  });
+
+  test("requires an instructor profile", async () => {
+    Instructor.findOne.mockResolvedValue(null);
+
+    await expect(assignmentService.listMyAssignments("user-1")).rejects.toMatchObject({
+      statusCode: 403,
+    });
+  });
+});
