@@ -116,6 +116,39 @@ export interface MySubmissionList {
   submissions: MySubmission[];
 }
 
+export interface MyAssignmentRow {
+  _id: string;
+  title: string;
+  slug: string;
+  published: boolean;
+  dueDate?: string | null;
+  submissions: number;
+  graded: number;
+}
+
+export interface MyAssignmentList {
+  count: number;
+  assignments: MyAssignmentRow[];
+}
+
+// One submission as the grading screen sees it: who sent it, the work itself
+// and the grade so far.
+export interface SubmissionRow {
+  _id: string;
+  text: string;
+  link: string;
+  createdAt: string;
+  grade: number | null;
+  feedback: string;
+  gradedAt: string | null;
+  user?: { _id?: string; name?: string; slug?: string };
+}
+
+export interface SubmissionList {
+  count: number;
+  submissions: SubmissionRow[];
+}
+
 export interface NewQuizPayload {
   title: string;
   description: string;
@@ -241,6 +274,29 @@ export class ApiService {
     return this.http.get<MySubmissionList>(`${API_URL}/assignments/my/submissions`, {
       headers: this.authHeaders,
     });
+  }
+
+  getMyAssignments(): Observable<MyAssignmentList> {
+    return this.http.get<MyAssignmentList>(`${API_URL}/assignments/my/assignments`, {
+      headers: this.authHeaders,
+    });
+  }
+
+  getAssignmentSubmissions(assignmentId: string): Observable<SubmissionList> {
+    return this.http.get<SubmissionList>(`${API_URL}/assignments/${assignmentId}/submissions`, {
+      headers: this.authHeaders,
+    });
+  }
+
+  gradeSubmission(
+    submissionId: string,
+    grading: { grade: number; feedback: string },
+  ): Observable<SubmissionRow> {
+    return this.http.put<SubmissionRow>(
+      `${API_URL}/assignments/submissions/${submissionId}/grade`,
+      grading,
+      { headers: this.authHeaders },
+    );
   }
 
   markNotificationsRead(): Observable<{ unread: number }> {
