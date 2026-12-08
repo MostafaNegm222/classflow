@@ -122,6 +122,34 @@ async function listAssignmentSubmissionsForOwner(userId, assignmentId) {
   return { count: submissions.length, submissions };
 }
 
+// The logged-in instructor's own assignments, published or not, with how many
+// submissions each one has and how many of those are already graded. This is
+// what the grading screen lists.
+async function listMyAssignments(userId) {
+  const profile = await ownInstructorProfile(userId);
+  const assignments = await Assignment.find({ instructor: profile._id }).sort("-createdAt");
+  const ids = assignments.map((assignment) => assignment._id);
+  const submissions = await Submission.find({ assignment: { $in: ids } }).select(
+    "assignment grade"
+  );
+  const tally = new Map();
+  for (const submission of submissions) {
+    const key = submission.assignment.toString();
+    const counts = tally.get(key) || { submissions: 0, graded: 0 };
+    counts.submissions += 1;
+    if (submission.grade !== null && submission.grade !== undefined) counts.graded += 1;
+    tally.set(key, counts);
+  }
+  return {
+    count: assignments.length,
+    assignments: assignments.map((assignment) => {
+      const plain = assignment.toObject ? assignment.toObject() : assignment;
+      const counts = tally.get(assignment._id.toString()) || { submissions: 0, graded: 0 };
+      return { ...plain, submissions: counts.submissions, graded: counts.graded };
+    }),
+  };
+}
+
 // Grade one submission. Only the instructor who owns the assignment can grade
 // it, and the grade is a number from 0 to 100. Grading again overwrites the
 // previous grade and stamps a new gradedAt.
@@ -158,4 +186,5 @@ module.exports = {
   listMySubmissions,
   listAssignmentSubmissionsForOwner,
   gradeSubmission,
+  listMyAssignments,
 };
