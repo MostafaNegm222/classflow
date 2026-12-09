@@ -149,6 +149,13 @@ export interface SubmissionList {
   submissions: SubmissionRow[];
 }
 
+export interface NewAssignmentPayload {
+  title: string;
+  brief: string;
+  dueDate: string | null;
+  published: boolean;
+}
+
 export interface NewQuizPayload {
   title: string;
   description: string;
@@ -272,6 +279,12 @@ export class ApiService {
 
   getMySubmissions(): Observable<MySubmissionList> {
     return this.http.get<MySubmissionList>(`${API_URL}/assignments/my/submissions`, {
+      headers: this.authHeaders,
+    });
+  }
+
+  createAssignment(payload: NewAssignmentPayload): Observable<Assignment> {
+    return this.http.post<Assignment>(`${API_URL}/assignments`, payload, {
       headers: this.authHeaders,
     });
   }

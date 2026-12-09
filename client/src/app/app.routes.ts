@@ -15,6 +15,7 @@ import { Admin } from './admin';
 import { Progress } from './progress';
 import { Assignments } from './assignments';
 import { Grading } from './grading';
+import { AssignmentNew } from './assignment-new';
 
 export const routes: Routes = [
   { path: '', component: QuizList },
@@ -28,6 +29,7 @@ export const routes: Routes = [
   { path: 'profile', component: ProfileEdit },
   { path: 'notifications', component: Notifications },
   { path: 'progress', component: Progress },
+  { path: 'assignments/new', component: AssignmentNew },
   { path: 'assignments', component: Assignments },
   { path: 'grading', component: Grading },
   { path: 'instructors/:slug', component: InstructorProfilePage },
