@@ -163,7 +163,7 @@ async function login({ email, password } = {}) {
 }
 
 // Verify the Google ID token from the client, then find or create the user.
-async function googleLogin(idToken) {
+async function googleLogin(idToken, role) {
   if (!idToken || typeof idToken !== "string") throw fail(400, "Missing Google idToken");
   const ticket = await googleClient.verifyIdToken({
     idToken,
@@ -174,7 +174,15 @@ async function googleLogin(idToken) {
   if (!email || emailOk === false) throw fail(401, "Your Google email is not verified");
   let user = await User.findOne({ email });
   if (!user) {
-    user = await User.create({ name, email, googleId, emailVerified: true });
+    // A Google signup picks its role on the signup form, the same as the email
+    // form does. Only the two public roles exist; admins are made by hand.
+    user = await User.create({
+      name,
+      email,
+      googleId,
+      emailVerified: true,
+      role: role === "instructor" ? "instructor" : "trainee",
+    });
   } else if (!user.googleId) {
     user.googleId = googleId;
     user.emailVerified = true;
