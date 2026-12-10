@@ -21,6 +21,7 @@ router.get("/users/:id", handle((req) => adminService.getUser(req.params.id)));
 router.patch("/users/:id", handle((req) => adminService.updateUser(req.params.id, req.body)));
 router.delete("/users/:id", handle((req) => adminService.deleteUser(req.params.id)));
 router.post("/users/:id/verify", handle((req) => adminService.verifyUser(req.params.id)));
+router.put("/users/:id/role", handle((req) => adminService.setRole(req.params.id, req.body.role)));
 router.post("/users/:id/password-reset", handle((req) => adminService.sendPasswordReset(req.params.id)));
 
 router.get("/quizzes", handle(() => adminService.listQuizzes()));
