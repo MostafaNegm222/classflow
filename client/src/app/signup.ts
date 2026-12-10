@@ -59,7 +59,7 @@ import { GoogleButton } from './google-button';
           {{ busy() ? 'Creating account...' : 'Sign up' }}
         </button>
       </form>
-      <app-google-button />
+      <app-google-button [role]="form.controls.role.value" />
 
       <p class="swap">Already have an account? <a routerLink="/login">Log in</a></p>
       }

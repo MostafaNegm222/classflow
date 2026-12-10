@@ -36,6 +36,16 @@ describe('GoogleButton', () => {
     expect(localStorage.getItem('classflow_token')).toBe('jwt1');
   });
 
+  it('sends the role picked on the signup form with the credential', () => {
+    const fixture = TestBed.createComponent(GoogleButton);
+    fixture.componentRef.setInput('role', 'instructor');
+    fixture.componentInstance['signIn']('google-id-token');
+    const req = http.expectOne((r) => r.url.endsWith('/auth/google'));
+    expect(req.request.body).toEqual({ idToken: 'google-id-token', role: 'instructor' });
+    req.flush({ token: 'jwt2', user: { id: 'u', name: 'G', email: 'g@e.com', role: 'instructor', emailVerified: true } });
+    expect(JSON.parse(localStorage.getItem('classflow_user') ?? '{}').role).toBe('instructor');
+  });
+
   it('shows the server message when Google sign-in is refused', () => {
     const fixture = TestBed.createComponent(GoogleButton);
     fixture.componentInstance['signIn']('bad');

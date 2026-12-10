@@ -39,9 +39,13 @@ export class AuthService {
     return this.http.post<SignupResult>(`${this.apiUrl}/signup`, payload);
   }
 
-  googleLogin(idToken: string): Observable<AuthResponse> {
+  // The role only matters when Google creates a new account; an existing
+  // account keeps the role it already has.
+  googleLogin(idToken: string, role?: 'trainee' | 'instructor'): Observable<AuthResponse> {
+    const body: { idToken: string; role?: string } = { idToken };
+    if (role) body.role = role;
     return this.http
-      .post<AuthResponse>(`${this.apiUrl}/google`, { idToken })
+      .post<AuthResponse>(`${this.apiUrl}/google`, body)
       .pipe(tap((res) => this.saveSession(res)));
   }
 

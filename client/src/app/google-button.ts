@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, inject, input, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { environment } from '../environments/environment';
 import { AuthService, authErrorMessage } from './auth';
@@ -59,6 +59,10 @@ const GIS_SRC = 'https://accounts.google.com/gsi/client';
   `,
 })
 export class GoogleButton implements OnInit {
+  // The role picked on the signup form; it decides the role of a brand-new
+  // Google account. An existing account keeps its own role.
+  readonly role = input<'trainee' | 'instructor' | null>(null);
+
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly host = viewChild<ElementRef<HTMLElement>>('host');
@@ -95,7 +99,7 @@ export class GoogleButton implements OnInit {
 
   protected signIn(credential: string): void {
     this.error.set(null);
-    this.auth.googleLogin(credential).subscribe({
+    this.auth.googleLogin(credential, this.role() ?? undefined).subscribe({
       next: () => this.router.navigateByUrl('/'),
       error: (err) => this.error.set(authErrorMessage(err, 'Google sign-in failed. Please try again.')),
     });

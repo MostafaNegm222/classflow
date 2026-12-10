@@ -255,6 +255,8 @@ const blankForm = (): QuestionForm => ({
     .edit { margin-top: 1rem; display: grid; gap: 0.6rem; }
     /* Same label treatment as the other dashboard forms. */
     .edit label { display: grid; gap: 0.4rem; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+    /* Buttons inside the question form sit at their own width, like the rest. */
+    .edit form button { justify-self: start; }
 
   `,
 })
