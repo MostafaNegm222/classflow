@@ -252,40 +252,6 @@ const blankQuestion = (type: QuestionType = 'single'): EditableQuestion => ({
       color: var(--muted);
     }
 
-    input[type='text'],
-    textarea,
-    select {
-      width: 100%;
-      min-width: 0;
-      padding: 0.7rem 0.9rem;
-      border-radius: 0.7rem;
-      border: 1px solid var(--surface-border);
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--text);
-      font-size: 0.95rem;
-      font-family: inherit;
-      line-height: 1.4;
-      transition:
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
-    }
-
-    select option {
-      color: #0b1023;
-    }
-
-    input[type='text']:focus-visible,
-    textarea:focus-visible,
-    select:focus-visible {
-      outline: none;
-      border-color: var(--accent-2);
-      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.25);
-    }
-
-    textarea {
-      resize: vertical;
-    }
-
     .publish-row {
       display: grid;
       grid-template-columns: auto 1fr;

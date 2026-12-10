@@ -96,24 +96,6 @@ import { AuthService } from './auth';
       font-weight: 600;
       color: var(--muted);
     }
-    input[type='text'],
-    input[type='date'],
-    textarea {
-      padding: 0.7rem 0.9rem;
-      border-radius: 0.7rem;
-      border: 1px solid var(--surface-border);
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--text);
-      font-size: 0.95rem;
-      font-family: inherit;
-      resize: vertical;
-    }
-    input:focus-visible,
-    textarea:focus-visible {
-      outline: none;
-      border-color: var(--accent-2);
-      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.25);
-    }
     .check {
       grid-template-columns: auto 1fr;
       align-items: center;

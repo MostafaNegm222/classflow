@@ -153,24 +153,6 @@ import { AuthService, authErrorMessage } from './auth';
       color: var(--muted);
     }
 
-    .short-input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 0.7rem 0.9rem;
-      border-radius: 0.7rem;
-      border: 1px solid var(--surface-border);
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--text);
-      font-size: 0.95rem;
-      font-family: inherit;
-    }
-
-    .short-input:focus-visible {
-      outline: none;
-      border-color: var(--accent-2);
-      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.25);
-    }
-
     .why {
       margin: 0.6rem 0 0;
       font-size: 0.85rem;

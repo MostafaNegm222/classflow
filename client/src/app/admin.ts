@@ -253,7 +253,9 @@ const blankForm = (): QuestionForm => ({
     .err { color: var(--accent-3); }
     .confirm { margin: 1rem 0; padding: 0.8rem 1rem; border: 1px solid var(--accent-3); border-radius: 0.8rem; display: grid; gap: 0.5rem; justify-items: start; }
     .edit { margin-top: 1rem; display: grid; gap: 0.6rem; }
-    .edit label { display: grid; gap: 0.2rem; }
+    /* Same label treatment as the other dashboard forms. */
+    .edit label { display: grid; gap: 0.4rem; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+
   `,
 })
 export class Admin implements OnInit {
