@@ -4,14 +4,14 @@
 
 A lightweight classroom platform for instructors and trainees, built to put class content, quizzes and progress tracking in one place. Instructors manage quizzes with automatic grading; trainees take published quizzes and get their score instantly.
 
-**Status:** In active development. The API, Docker setup, quizzes, assignments and email-verified accounts work. The Angular frontend (`client/`) has the quiz catalog, signup, login, password reset, quiz creation and taking, instructor profiles, notifications, an admin page, the trainee progress screen, an assignments page where trainees submit their work and see their grade, a grading screen for instructors, and a form for creating assignments.
+**Status:** Working end to end and deployed. Everything listed in section 6 runs on the deployed client against the deployed API, and both test suites pass. The short list under "Not built yet" is deliberate scope, not breakage. The API, Docker setup, quizzes, assignments and email-verified accounts work. The Angular frontend (`client/`) has the quiz catalog, signup, login, password reset, quiz creation and taking, instructor profiles, notifications, an admin page, the trainee progress screen, an assignments page where trainees submit their work and see their grade, a grading screen for instructors, and a form for creating assignments.
 
 ## 2. Technologies and Versions
 
 - **Backend (`server/`)**: Node.js with Express ^4.19.2, MongoDB with Mongoose ^8.5.1, JWT ^9.0.2 (auth), bcryptjs ^2.4.3, google-auth-library ^9.11.0 (Google sign-in), Nodemailer ^6.9.14 (password-reset emails), dotenv ^16.4.5, cors ^2.8.5
 - **DevOps**: Docker and docker compose for the API + MongoDB
 - **Tests**: Jest ^30.5.2, nodemon ^3.1.4 (dev)
-- **Frontend (`client/`)**: Angular (standalone components, TypeScript), with a Jasmine/Karma spec file next to each component
+- **Frontend (`client/`)**: Angular 22 (standalone components, signals, TypeScript), with a spec file next to each component, run by Vitest through `ng test`
 
 ## 3. Requirements and Dependencies
 
@@ -40,6 +40,14 @@ cp .env.example .env   # then fill in the values (see section 5)
 npm run dev
 ```
 
+**Client**
+
+```bash
+cd client
+npm install
+npm start   # http://localhost:4200, pointing at the local API
+```
+
 ## 5. Environment Variables
 
 Server `.env` (listed in `server/.env.example` with example values; no secrets are stored in the repo):
@@ -63,11 +71,13 @@ Server `.env` (listed in `server/.env.example` with example values; no secrets a
 - **Quizzes**: instructors create, publish, edit and delete quizzes with objective questions; visitors see published quizzes without the answers; logged-in users submit their answers and get automatic grading with their score.
 - **Progress**: a logged-in trainee gets their progress in one call (`GET /api/quizzes/my/progress`): per quiz, the number of attempts, best score, latest score and the date of the last attempt, plus the totals and the average of their best scores. Quizzes that were deleted after an attempt still appear, marked as a deleted quiz. The `/progress` screen shows the totals and the same per-quiz table, and keeps deleted quizzes in the list without a link.
 - **Assignments**: instructors create assignments at `/assignments/new` (title, brief, due date, publish now) and can still edit or delete them through the API; `/assignments` in the client lists the published ones and lets a logged-in trainee submit text and a link, update that submission, and see the grade and feedback once the instructor who owns the assignment grades it (`PUT /api/assignments/submissions/:id/grade`, a 0-100 grade plus optional feedback). `/grading` is the instructor side: it lists your own assignments with how many submissions each has, shows each submission, and saves a grade with optional feedback.
-- Server code follows a layered structure: routes -> controllers -> services -> Mongoose models, with a shared API features helper (filter/search/sort/pagination) and central error handling.
+- **Roles**: a trainee takes published quizzes, submits assignments and sees their own progress; an instructor also creates quizzes and assignments, and grades submissions; an admin also gets the admin page. The role is chosen when an account is created, and an admin can move an account between trainee and instructor from the admin page.
 
-Still planned: editing and deleting assignments in the client, and a notification when work is graded.
+Server code follows a layered structure: routes -> controllers -> services -> Mongoose models, with a shared API features helper (filter/search/sort/pagination) and central error handling.
 
-## 7. Screenshots / Demo
+**Not built yet:** editing and deleting assignments in the client (the API supports both), a notification when work is graded, and paging in the admin lists (they show every account). Promoting a student to instructor does not create an instructor profile for them; they fill it in from the Profile screen.
+
+## 7. Demo and Deployment
 
 The API is deployed on Vercel: https://classflow-peach.vercel.app (health check: `/api/health`). It uses a MongoDB Atlas cluster with a dedicated database (`classflow_prod`) and an Atlas user limited to that database. The Angular client is deployed on Vercel too: https://classflow-app-woad.vercel.app (it talks to that API); you can also run it locally against a local API.
 
@@ -78,4 +88,11 @@ cd server
 npm test
 ```
 
-Jest suites cover the auth and quiz flows (see `server/tests/`).
+Jest suites cover the auth, quiz, assignment and admin flows (see `server/tests/`).
+
+```bash
+cd client
+npm test
+```
+
+Vitest runs the component specs next to the code, one per screen, including the auth flows, the quiz builder, the grading screen and the admin page.
