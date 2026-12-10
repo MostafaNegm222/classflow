@@ -65,6 +65,20 @@ async function verifyUser(userId) {
   return { id: user._id, email: user.email, emailVerified: true };
 }
 
+// Move an account between trainee and instructor. Admins are made by hand in the
+// database: nothing here can create one, promote to admin, or touch an admin.
+// Permissions are read from the database on every request, so the new role
+// applies at once; the account's own nav follows its next sign-in.
+async function setRole(userId, role) {
+  if (!["trainee", "instructor"].includes(role)) throw fail(400, "Role must be trainee or instructor");
+  const user = await findOr404(User, userId, "User");
+  if (user.role === "admin") throw fail(400, "An admin's role cannot be changed here");
+  if (user.role === role) return { id: user._id, email: user.email, role: user.role, changed: false };
+  user.role = role;
+  await user.save();
+  return { id: user._id, email: user.email, role: user.role, changed: true };
+}
+
 // One account with the instructor profile fields, for the edit form.
 async function getUser(userId) {
   const user = await findOr404(User, userId, "User");
@@ -256,18 +270,4 @@ async function deleteQuiz(quizId) {
   return { deleted: true, title: quiz.title };
 }
 
-module.exports = {
-  listUsers,
-  verifyUser,
-  getUser,
-  updateUser,
-  sendPasswordReset,
-  deleteUser,
-  listQuizzes,
-  getQuiz,
-  updateQuiz,
-  addQuestion,
-  updateQuestion,
-  removeQuestion,
-  deleteQuiz,
-};
+module.exports = { listUsers, verifyUser, getUser, updateUser, sendPasswordReset, deleteUser, listQuizzes, getQuiz, updateQuiz, addQuestion, updateQuestion, removeQuestion, deleteQuiz, setRole };
