@@ -19,7 +19,7 @@ async function login(req, res, next) {
 
 async function googleLogin(req, res, next) {
   try {
-    res.json(await authService.googleLogin(req.body.idToken));
+    res.json(await authService.googleLogin(req.body.idToken, req.body.role));
   } catch (err) {
     next(err);
   }
