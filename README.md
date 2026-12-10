@@ -81,6 +81,8 @@ Server code follows a layered structure: routes -> controllers -> services -> Mo
 
 The API is deployed on Vercel: https://classflow-peach.vercel.app (health check: `/api/health`). It uses a MongoDB Atlas cluster with a dedicated database (`classflow_prod`) and an Atlas user limited to that database. The Angular client is deployed on Vercel too: https://classflow-app-woad.vercel.app (it talks to that API); you can also run it locally against a local API.
 
+The live site carries the sample quizzes from `server/scripts/seedDemo.js` plus one sample assignment, "Sample Assignment: Build a quiz question", with a single graded sample submission. That is demo data, not real student work; it is there so the trainee and grading screens have something to show.
+
 ## 8. Running Tests
 
 ```bash
