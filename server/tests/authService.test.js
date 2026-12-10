@@ -6,7 +6,12 @@ jest.mock("../src/services/emailService", () => ({
   sendPasswordResetEmail: jest.fn().mockResolvedValue(),
   sendVerificationEmail: jest.fn().mockResolvedValue(),
 }));
-jest.mock("google-auth-library", () => ({ OAuth2Client: jest.fn() }));
+// The service builds its Google client at load time, so the mock instance is
+// shared and each test sets what verifyIdToken returns.
+const mockVerifyIdToken = jest.fn();
+jest.mock("google-auth-library", () => ({
+  OAuth2Client: jest.fn(() => ({ verifyIdToken: mockVerifyIdToken })),
+}));
 
 const User = require("../src/models/User");
 const email = require("../src/services/emailService");
@@ -273,5 +278,80 @@ describe("forgot and reset password", () => {
     findByIdReturns(user);
     await authService.resetPassword("u1", "rawreset", "newpass1");
     expect(user.emailVerified).toBe(true);
+  });
+});
+
+describe("googleLogin", () => {
+  const googlePayload = (over = {}) => ({
+    getPayload: () => ({ sub: "g-1", email: "new@b.c", name: "New Person", email_verified: true, ...over }),
+  });
+
+  test("a new Google account gets the role picked on the signup form", async () => {
+    mockVerifyIdToken.mockResolvedValue(googlePayload());
+    User.findOne.mockResolvedValue(null);
+    User.create.mockImplementation(async (data) => fakeUser(data));
+
+    const result = await authService.googleLogin("id-token", "instructor");
+
+    expect(User.create.mock.calls[0][0]).toMatchObject({
+      email: "new@b.c",
+      role: "instructor",
+      emailVerified: true,
+    });
+    expect(result.user.role).toBe("instructor");
+    expect(typeof result.token).toBe("string");
+  });
+
+  test("a new Google account without a picked role is a trainee", async () => {
+    mockVerifyIdToken.mockResolvedValue(googlePayload());
+    User.findOne.mockResolvedValue(null);
+    User.create.mockImplementation(async (data) => fakeUser(data));
+
+    const result = await authService.googleLogin("id-token");
+
+    expect(User.create.mock.calls[0][0].role).toBe("trainee");
+    expect(result.user.role).toBe("trainee");
+  });
+
+  test("Google signup cannot create an admin", async () => {
+    mockVerifyIdToken.mockResolvedValue(googlePayload());
+    User.findOne.mockResolvedValue(null);
+    User.create.mockImplementation(async (data) => fakeUser(data));
+
+    await authService.googleLogin("id-token", "admin");
+
+    expect(User.create.mock.calls[0][0].role).toBe("trainee");
+  });
+
+  test("an existing account keeps its role even when another one is picked", async () => {
+    mockVerifyIdToken.mockResolvedValue(googlePayload({ email: "a@b.c" }));
+    const existing = fakeUser({ email: "a@b.c", role: "trainee", googleId: "g-1" });
+    User.findOne.mockResolvedValue(existing);
+
+    const result = await authService.googleLogin("id-token", "instructor");
+
+    expect(User.create).not.toHaveBeenCalled();
+    expect(existing.role).toBe("trainee");
+    expect(result.user.role).toBe("trainee");
+  });
+
+  test("links Google to an existing account without changing its role", async () => {
+    mockVerifyIdToken.mockResolvedValue(googlePayload({ email: "a@b.c" }));
+    const existing = fakeUser({ email: "a@b.c", role: "instructor" });
+    User.findOne.mockResolvedValue(existing);
+
+    const result = await authService.googleLogin("id-token", "trainee");
+
+    expect(existing.googleId).toBe("g-1");
+    expect(existing.save).toHaveBeenCalled();
+    expect(result.user.role).toBe("instructor");
+  });
+
+  test("refuses a Google token whose email Google has not verified", async () => {
+    mockVerifyIdToken.mockResolvedValue(googlePayload({ email_verified: false }));
+    await expect(authService.googleLogin("id-token", "instructor")).rejects.toThrow(
+      "Your Google email is not verified"
+    );
+    expect(User.create).not.toHaveBeenCalled();
   });
 });
