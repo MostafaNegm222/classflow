@@ -254,3 +254,48 @@ describe("quizzes", () => {
     await expect(admin.deleteQuiz("zz")).rejects.toMatchObject({ statusCode: 404 });
   });
 });
+
+describe("setRole", () => {
+  const user = (role) => ({ _id: "u1", email: "u@x.io", role, save: jest.fn().mockResolvedValue() });
+
+  test("promotes a trainee to instructor and demotes an instructor", async () => {
+    const trainee = user("trainee");
+    User.findById.mockResolvedValue(trainee);
+    expect(await admin.setRole("u1", "instructor")).toEqual({ id: "u1", email: "u@x.io", role: "instructor", changed: true });
+    expect(trainee.role).toBe("instructor");
+    expect(trainee.save).toHaveBeenCalled();
+
+    const instructor = user("instructor");
+    User.findById.mockResolvedValue(instructor);
+    expect((await admin.setRole("u1", "trainee")).role).toBe("trainee");
+    expect(instructor.role).toBe("trainee");
+  });
+
+  test("never creates an admin and never promotes to admin", async () => {
+    User.findById.mockResolvedValue(user("trainee"));
+    for (const role of ["admin", "root", "", undefined, { $ne: null }]) {
+      await expect(admin.setRole("u1", role)).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(User.findById).not.toHaveBeenCalled();
+  });
+
+  test("refuses to change an admin's role", async () => {
+    const boss = user("admin");
+    User.findById.mockResolvedValue(boss);
+    await expect(admin.setRole("u1", "trainee")).rejects.toMatchObject({ statusCode: 400 });
+    expect(boss.role).toBe("admin");
+    expect(boss.save).not.toHaveBeenCalled();
+  });
+
+  test("is a no-op when the role already matches", async () => {
+    const instructor = user("instructor");
+    User.findById.mockResolvedValue(instructor);
+    expect(await admin.setRole("u1", "instructor")).toMatchObject({ changed: false });
+    expect(instructor.save).not.toHaveBeenCalled();
+  });
+
+  test("404s an unknown account", async () => {
+    User.findById.mockResolvedValue(null);
+    await expect(admin.setRole("nope", "instructor")).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
