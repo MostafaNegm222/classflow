@@ -77,6 +77,38 @@ describe('Admin page', () => {
     expect(el(f).textContent).toContain('is now verified');
   });
 
+  it('moves a student to instructor and reloads the list', () => {
+    const f = start();
+    http.expectOne((r) => r.url.endsWith('role=trainee')).flush({ count: 1, users: [student] });
+    f.detectChanges();
+    button(f, 'Make instructor').click();
+    const req = http.expectOne((r) => r.url.endsWith('/admin/users/u1/role') && r.method === 'PUT');
+    expect(req.request.body).toEqual({ role: 'instructor' });
+    req.flush({ id: 'u1', email: 'sara@e.com', role: 'instructor', changed: true });
+    http.expectOne((r) => r.url.endsWith('role=trainee')).flush({ count: 0, users: [] });
+    f.detectChanges();
+    expect(el(f).textContent).toContain('sara@e.com is now an instructor');
+  });
+
+  it('offers the reverse move for an instructor', () => {
+    const f = start();
+    http.expectOne((r) => r.url.endsWith('role=trainee')).flush({ count: 0, users: [] });
+    f.detectChanges();
+    button(f, 'Instructors').click();
+    http.expectOne((r) => r.url.endsWith('role=instructor')).flush({
+      count: 1,
+      users: [{ ...student, role: 'instructor' }],
+    });
+    f.detectChanges();
+    button(f, 'Make student').click();
+    const req = http.expectOne((r) => r.url.endsWith('/admin/users/u1/role') && r.method === 'PUT');
+    expect(req.request.body).toEqual({ role: 'trainee' });
+    req.flush({ id: 'u1', email: 'sara@e.com', role: 'trainee', changed: true });
+    http.expectOne((r) => r.url.endsWith('role=instructor')).flush({ count: 0, users: [] });
+    f.detectChanges();
+    expect(el(f).textContent).toContain('is now a student');
+  });
+
   it('does not delete until the admin confirms, and Cancel sends nothing', () => {
     const f = start();
     http.expectOne((r) => r.url.endsWith('role=trainee')).flush({ count: 1, users: [student] });

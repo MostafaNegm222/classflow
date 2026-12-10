@@ -74,6 +74,13 @@ export class AdminApi {
   updateUser(id: string, data: Record<string, unknown>): Observable<AdminUserDetail> {
     return this.http.patch<AdminUserDetail>(`${this.base}/users/${id}`, data, this.opts);
   }
+  setRole(id: string, role: AdminRole): Observable<{ id: string; email: string; role: AdminRole; changed: boolean }> {
+    return this.http.put<{ id: string; email: string; role: AdminRole; changed: boolean }>(
+      `${this.base}/users/${id}/role`,
+      { role },
+      this.opts,
+    );
+  }
   verifyUser(id: string): Observable<unknown> {
     return this.http.post(`${this.base}/users/${id}/verify`, {}, this.opts);
   }

@@ -133,6 +133,9 @@ const blankForm = (): QuestionForm => ({
                       <button type="button" (click)="verify(u)">Verify</button>
                     }
                     <button type="button" (click)="editUser(u)">Edit</button>
+                    <button type="button" (click)="changeRole(u)">
+                      {{ u.role === 'instructor' ? 'Make student' : 'Make instructor' }}
+                    </button>
                     <button type="button" (click)="sendReset(u)">Send password reset</button>
                     <button type="button" class="danger" (click)="askDelete('user', u._id, u.name)">Delete</button>
                   </div>
@@ -339,6 +342,18 @@ export class Admin implements OnInit {
     this.api.sendReset(u._id).subscribe({
       next: (r) => this.done(`A password reset email was sent to ${r.email}.`),
       error: (e) => this.fail(e, 'Could not send the reset email'),
+    });
+  }
+
+  // Swap an account between the two public roles. Admins never appear in these lists.
+  protected changeRole(u: AdminUser): void {
+    const role: AdminRole = u.role === 'instructor' ? 'trainee' : 'instructor';
+    this.api.setRole(u._id, role).subscribe({
+      next: (r) => {
+        this.done(`${r.email} is now ${r.role === 'instructor' ? 'an instructor' : 'a student'}.`);
+        this.reload();
+      },
+      error: (e) => this.fail(e, 'Could not change this role'),
     });
   }
 
