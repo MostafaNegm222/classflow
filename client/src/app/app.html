@@ -4,7 +4,17 @@
     <span class="brand-mark" aria-hidden="true">CF</span>
     <h1>ClassFlow</h1>
   </a>
-  <nav class="nav">
+  <button
+    type="button"
+    class="nav-toggle"
+    [attr.aria-expanded]="menuOpen()"
+    aria-controls="primary-nav"
+    aria-label="Menu"
+    (click)="menuOpen.set(!menuOpen())"
+  >
+    <span class="nav-toggle-bars" aria-hidden="true"></span>
+  </button>
+  <nav id="primary-nav" class="nav" [class.nav--open]="menuOpen()" (click)="menuOpen.set(false)">
     <a class="nav-link" routerLink="/assignments">Assignments</a>
     @if (auth.user(); as u) {
       @if (u.role === 'instructor') {

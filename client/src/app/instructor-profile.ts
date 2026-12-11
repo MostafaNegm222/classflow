@@ -79,6 +79,8 @@ import { AuthService } from './auth';
       align-items: center;
       gap: 1.1rem;
       flex-wrap: wrap;
+      /* Room between the name/Follow block and the headline under it. */
+      margin-bottom: 1.1rem;
     }
 
     .avatar {
@@ -103,7 +105,7 @@ import { AuthService } from './auth';
       display: flex;
       align-items: center;
       gap: 0.8rem;
-      margin-top: 0.4rem;
+      margin-top: 0.55rem;
     }
 
     .follow-btn {
@@ -172,18 +174,19 @@ import { AuthService } from './auth';
 
     .headline {
       margin: 0;
+      line-height: 1.45;
       color: var(--accent-2);
       font-weight: 600;
     }
 
     .bio {
-      margin: 0.75rem 0 0;
+      margin: 0.7rem 0 0;
       color: var(--muted);
     }
 
     .chips {
       list-style: none;
-      margin: 1rem 0 0;
+      margin: 1.15rem 0 0;
       padding: 0;
       display: flex;
       flex-wrap: wrap;

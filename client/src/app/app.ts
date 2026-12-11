@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { ApiService } from './api';
 import { AuthService } from './auth';
 
@@ -14,6 +14,11 @@ export class App {
   protected readonly auth = inject(AuthService);
 
   protected readonly api = inject(ApiService);
+
+  private readonly router = inject(Router);
+
+  // The header collapses into a menu when the row cannot hold every link.
+  protected readonly menuOpen = signal(false);
 
   constructor() {
     // Students see a badge for new quizzes from instructors they follow.
@@ -33,5 +38,8 @@ export class App {
 
   protected logout(): void {
     this.auth.logout();
+    this.menuOpen.set(false);
+    // Logging out always lands on the home page, wherever it was pressed.
+    void this.router.navigateByUrl('/');
   }
 }

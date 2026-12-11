@@ -4,9 +4,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 1.25rem;
   padding: 1rem 1.5rem;
-  max-width: 960px;
+  max-width: 1120px;
   margin: 0 auto;
 }
 
@@ -50,11 +50,93 @@
 .nav {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.35rem;
+  /* One row, always: a label either fits or the whole nav becomes the menu. */
+  flex-wrap: nowrap;
+}
+
+.nav > * {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.nav-toggle {
+  display: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-left: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nav-toggle-bars,
+.nav-toggle-bars::before,
+.nav-toggle-bars::after {
+  display: block;
+  width: 1.15rem;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  content: '';
+}
+
+.nav-toggle-bars {
+  position: relative;
+}
+
+.nav-toggle-bars::before {
+  position: absolute;
+  top: -6px;
+}
+
+.nav-toggle-bars::after {
+  position: absolute;
+  top: 6px;
+}
+
+@media (max-width: 1080px) {
+  .nav-toggle {
+    display: grid;
+  }
+
+  .nav {
+    display: none;
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 1rem;
+    left: 1rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.15rem;
+    padding: 0.6rem;
+    border-radius: 1rem;
+    border: 1px solid var(--surface-border);
+    background: var(--surface);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 18px 40px rgba(3, 6, 20, 0.55);
+    z-index: 6;
+  }
+
+  .nav--open {
+    display: flex;
+  }
+
+  .nav-link,
+  .nav-cta {
+    text-align: left;
+  }
+
+  .user-chip {
+    max-width: none;
+  }
 }
 
 .nav-link {
-  padding: 0.45rem 0.9rem;
+  padding: 0.45rem 0.7rem;
   border-radius: 999px;
   font-size: 0.9rem;
   font-weight: 600;
@@ -94,7 +176,7 @@
 }
 
 .user-chip {
-  max-width: 12rem;
+  max-width: 14rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
