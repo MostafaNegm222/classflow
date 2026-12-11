@@ -1,10 +1,14 @@
 # ClassFlow
 
+[![CI](https://github.com/MostafaNegm222/classflow/actions/workflows/ci.yml/badge.svg)](https://github.com/MostafaNegm222/classflow/actions/workflows/ci.yml)
+
 ## 1. Description
 
 A lightweight classroom platform for instructors and trainees, built to put class content, quizzes and progress tracking in one place. Instructors manage quizzes with automatic grading; trainees take published quizzes and get their score instantly.
 
 **Status:** Working end to end and deployed. Everything listed in section 6 runs on the deployed client against the deployed API, and both test suites pass. The short list under "Not built yet" is deliberate scope, not breakage. The API, Docker setup, quizzes, assignments and email-verified accounts work. The Angular frontend (`client/`) has the quiz catalog, signup, login, password reset, quiz creation and taking, instructor profiles, notifications, an admin page, the trainee progress screen, an assignments page where trainees submit their work and see their grade, a grading screen for instructors, and a form for creating assignments.
+
+**Try it:** the deployed site has a demo trainee account, `mostafanegmnti+classflow@gmail.com` / `Demo12345!`. It can take the published sample quizzes, submit the sample assignment and see its own progress. Instructor screens (creating quizzes, grading) and the admin page need accounts with those roles; an admin is made by hand (section 6).
 
 ## 2. Technologies and Versions
 
@@ -98,3 +102,19 @@ npm test
 ```
 
 Vitest runs the component specs next to the code, one per screen, including the auth flows, the quiz builder, the grading screen and the admin page.
+
+## 9. How it is built
+
+**Layers.** A request goes route -> controller -> service -> model. Controllers only translate HTTP to a service call and back; the rules live in `server/src/services/`, one file per area (auth, quiz, assignment, instructor, follow, admin). That is why the tests can cover the flows without a database: the service boundary is the seam.
+
+**Data model.** Five collections in MongoDB through Mongoose:
+
+- `User`: name, email, hashed password, `role` (`trainee`, `instructor` or `admin`), `emailVerified`, `tokenVersion`, plus the hashed reset and verification tokens. The token fields are `select: false` so they never leave the API by accident.
+- `Instructor`: the public profile for an account with the instructor role: headline, bio, expertise tags, avatar. A promoted account has no profile until it fills one in, which is why the grading screen now says so instead of failing.
+- `Quiz`: title, slug, description, `published`, and questions with options and a correct index. The public list never includes the answers.
+- `Assignment`: title, brief, due date, `published`, and the instructor who owns it.
+- `Submission`: one per trainee per assignment, with the work text, an optional link, the grade and the feedback. A quiz attempt is its own record with the answers and the score.
+
+**Auth flow.** Signup hashes the password with bcryptjs and stores a hashed one-time token with a 24-hour life; the plain token only travels in the emailed link. Confirming it sets `emailVerified`, and login refuses an unconfirmed account with a specific code the client turns into "resend the link". Login answers with a JWT carrying the account id, the role and `tv` (the token version). `protect` re-reads the account on every request and rejects a token whose `tv` no longer matches, so a password reset or a deleted account takes effect immediately instead of when the token expires. `requireRole(...)` then gates the instructor and admin routes. A password reset also sets `emailVerified`, because following the link proves the person reads that inbox.
+
+**Two rules worth knowing.** The client never decides permissions on its own: every screen is backed by a server check, and the nav only mirrors what the API will allow. And the sample data (`server/scripts/seedDemo.js`) is clearly labelled, so a visitor can tell demo content from real work.
