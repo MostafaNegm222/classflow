@@ -98,7 +98,7 @@
   top: 6px;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1140px) {
   .nav-toggle {
     display: grid;
   }
@@ -108,14 +108,17 @@
     position: absolute;
     top: calc(100% + 0.5rem);
     right: 1rem;
-    left: 1rem;
+    left: auto;
+    min-width: 15rem;
+    max-width: calc(100% - 2rem);
     flex-direction: column;
     align-items: stretch;
     gap: 0.15rem;
     padding: 0.6rem;
     border-radius: 1rem;
     border: 1px solid var(--surface-border);
-    background: var(--surface);
+    /* Opaque on purpose: a see-through panel lets the page read through it. */
+    background: #131a33;
     backdrop-filter: blur(16px);
     box-shadow: 0 18px 40px rgba(3, 6, 20, 0.55);
     z-index: 6;
