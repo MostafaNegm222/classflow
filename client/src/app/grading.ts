@@ -26,8 +26,20 @@ interface Draft {
         <p class="state">Grading is for instructors. <a routerLink="/assignments">Go to your assignments</a> instead.</p>
       } @else if (loading()) {
         <p class="state">Loading...</p>
-      } @else if (error()) {
-        <p class="state error">Could not load your assignments. Please try again later.</p>
+      } @else if (errorStatus() === 401) {
+        <p class="state error">
+          Your session has expired. <a routerLink="/login">Log in again</a> to keep grading.
+        </p>
+      } @else if (errorStatus() === 403) {
+        <p class="state error">
+          This account has no instructor profile yet, so it has no assignments.
+          <a routerLink="/profile">Create your instructor profile</a>, then come back here.
+        </p>
+      } @else if (errorStatus()) {
+        <p class="state error">
+          Could not load your assignments.
+          <button type="button" class="retry" (click)="load()">Try again</button>
+        </p>
       } @else if (assignments().length === 0) {
         <p class="state">You have no assignments yet.</p>
       } @else {
@@ -127,6 +139,22 @@ interface Draft {
       margin: 0 0 1.4rem;
       color: var(--muted);
     }
+    .retry {
+      margin-left: 0.5rem;
+      padding: 0.2rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .retry:hover {
+      border-color: var(--accent-2);
+    }
+
     .state {
       color: var(--muted);
     }
@@ -226,18 +254,25 @@ export class Grading implements OnInit {
 
   readonly assignments = signal<MyAssignmentRow[]>([]);
   readonly loading = signal(false);
-  readonly error = signal(false);
   readonly selectedId = signal<string | null>(null);
   readonly submissions = signal<SubmissionRow[]>([]);
   readonly subsLoading = signal(false);
   readonly subsError = signal(false);
+  readonly errorStatus = signal<number | null>(null);
   readonly drafts = signal<Record<string, Draft>>({});
   readonly savingId = signal<string | null>(null);
   readonly savedId = signal<string | null>(null);
   readonly rowError = signal<Record<string, string>>({});
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  // Loads the instructor's own assignments. The status code is kept so the page
+  // can say what went wrong instead of one generic "try later".
+  load(): void {
     if (!this.auth.loggedIn() || this.auth.user()?.role !== 'instructor') return;
+    this.errorStatus.set(null);
     this.loading.set(true);
     this.api.getMyAssignments().subscribe({
       next: (data) => {
@@ -245,8 +280,8 @@ export class Grading implements OnInit {
         this.loading.set(false);
         if (data.assignments.length > 0) this.select(data.assignments[0]._id);
       },
-      error: () => {
-        this.error.set(true);
+      error: (err: { status?: number }) => {
+        this.errorStatus.set(err?.status ?? 0);
         this.loading.set(false);
       },
     });
