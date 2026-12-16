@@ -16,34 +16,33 @@ const questionSchema = new mongoose.Schema(
 );
 
 // Each question type needs its own answer key, so check it as a whole.
-questionSchema.pre("validate", function (next) {
+questionSchema.pre("validate", function () {
   const optionCount = this.options.length;
   if (this.type === "short") {
     this.acceptedAnswers = this.acceptedAnswers.map((a) => a.trim()).filter(Boolean);
     if (this.acceptedAnswers.length < 1) {
-      return next(new Error("A short answer question needs at least one accepted answer"));
+      throw new Error("A short answer question needs at least one accepted answer");
     }
     this.options = [];
-    return next();
+    return;
   }
   if (this.type === "truefalse") {
     this.options = ["True", "False"];
   } else if (optionCount < 2) {
-    return next(new Error("A question needs at least two options"));
+    throw new Error("A question needs at least two options");
   }
   if (this.type === "multiple") {
     const ok =
       this.correctIndexes.length >= 1 &&
       this.correctIndexes.every((i) => Number.isInteger(i) && i >= 0 && i < this.options.length);
-    if (!ok) return next(new Error("Mark at least one correct option"));
+    if (!ok) throw new Error("Mark at least one correct option");
   } else if (
     !Number.isInteger(this.correctIndex) ||
     this.correctIndex < 0 ||
     this.correctIndex >= this.options.length
   ) {
-    return next(new Error("The correct answer must be one of the options"));
+    throw new Error("The correct answer must be one of the options");
   }
-  next();
 });
 
 const quizSchema = new mongoose.Schema(
@@ -59,11 +58,10 @@ const quizSchema = new mongoose.Schema(
 );
 
 // Generate a searchable slug from the title (unique thanks to the id suffix).
-quizSchema.pre("save", function (next) {
+quizSchema.pre("save", function () {
   if (!this.slug || this.isModified("title")) {
     this.slug = `${toSlug(this.title)}-${this._id.toString().slice(-6)}`;
   }
-  next();
 });
 
 module.exports = mongoose.model("Quiz", quizSchema);
