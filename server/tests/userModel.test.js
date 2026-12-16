@@ -1,11 +1,10 @@
 const bcrypt = require("bcryptjs");
 const User = require("../src/models/User");
 
-// Run the model's pre-save hooks without a database.
+// Run the model's pre-save hooks without a database. Mongoose 9's execPre
+// returns a promise (hooks are promise-style now, no next()).
 function runPreSave(doc) {
-  return new Promise((resolve, reject) => {
-    User.schema.s.hooks.execPre("save", doc, [], (err) => (err ? reject(err) : resolve()));
-  });
+  return User.schema.s.hooks.execPre("save", doc, []);
 }
 
 describe("User password storage", () => {
