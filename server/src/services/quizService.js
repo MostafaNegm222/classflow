@@ -2,6 +2,8 @@ const mongoose = require("mongoose");
 const Instructor = require("../models/Instructor");
 const Quiz = require("../models/Quiz");
 const QuizAttempt = require("../models/QuizAttempt");
+const toSlug = require("../utils/slug");
+const { toCsv } = require("../utils/csv");
 const ApiFeatures = require("../utils/apiFeatures");
 const { isCorrect } = require("../utils/grading");
 const followService = require("./followService");
@@ -184,17 +186,46 @@ async function myProgress(userId) {
   return { totalQuizzes: rows.length, totalAttempts, averageBestScore, quizzes: rows };
 }
 
-async function listQuizAttemptsForOwner(userId, quizId) {
+// Ownership check shared by the JSON list and the CSV export, so the two can
+// never disagree about who is allowed to read a quiz's attempts.
+async function ownQuizWithProfile(userId, quizId) {
   const profile = await ownInstructorProfile(userId);
   const quiz = await Quiz.findById(quizId);
   if (!quiz) throw fail(404, "Quiz not found");
   if (quiz.instructor.toString() !== profile._id.toString()) {
     throw fail(403, "You can only see attempts on your own quizzes");
   }
-  const attempts = await QuizAttempt.find({ quiz: quiz._id })
-    .populate("user", "name slug")
-    .sort("-createdAt");
+  return { profile, quiz };
+}
+
+function attemptsFor(quizId) {
+  return QuizAttempt.find({ quiz: quizId }).populate("user", "name slug").sort("-createdAt");
+}
+
+async function listQuizAttemptsForOwner(userId, quizId) {
+  const { quiz } = await ownQuizWithProfile(userId, quizId);
+  const attempts = await attemptsFor(quiz._id);
   return { count: attempts.length, attempts };
+}
+
+// The same attempts as a spreadsheet an instructor can open, with the header
+// row spelled out in words rather than in the app's internal field names.
+async function exportQuizAttemptsCsv(userId, quizId) {
+  const { quiz } = await ownQuizWithProfile(userId, quizId);
+  const attempts = await attemptsFor(quiz._id);
+  const columns = [
+    { label: "Student", value: (attempt) => (attempt.user && attempt.user.name) || "" },
+    { label: "Student slug", value: (attempt) => (attempt.user && attempt.user.slug) || "" },
+    { label: "Score %", value: (attempt) => attempt.scorePercent },
+    { label: "Correct", value: (attempt) => attempt.correct },
+    { label: "Total questions", value: (attempt) => attempt.total },
+    { label: "Submitted at", value: (attempt) => (attempt.createdAt ? new Date(attempt.createdAt).toISOString() : "") },
+  ];
+  return {
+    filename: `quiz-${toSlug(quiz.title || "quiz")}-attempts.csv`,
+    count: attempts.length,
+    csv: toCsv(columns, attempts),
+  };
 }
 
 module.exports = {
@@ -207,4 +238,5 @@ module.exports = {
   listMyAttempts,
   myProgress,
   listQuizAttemptsForOwner,
+  exportQuizAttemptsCsv,
 };
