@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { QuizList } from './quiz-list';
 import { QuizDetail } from './quiz-detail';
 import { QuizNew } from './quiz-new';
+import { QuizResults } from './quiz-results';
 import { Login } from './login';
 import { Signup } from './signup';
 import { ForgotPassword } from './forgot-password';
@@ -35,5 +36,6 @@ export const routes: Routes = [
   { path: 'instructors/:slug', component: InstructorProfilePage },
   // "quizzes/new" must come before "quizzes/:slug" so "new" is not read as a slug.
   { path: 'quizzes/new', component: QuizNew },
+  { path: 'quizzes/:slug/results', component: QuizResults },
   { path: 'quizzes/:slug', component: QuizDetail },
 ];
