@@ -73,6 +73,14 @@ async function quizAttempts(req, res, next) {
   }
 }
 
+async function analysis(req, res, next) {
+  try {
+    res.json(await quizService.analyzeQuizAttempts(req.user.id, req.params.id));
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Same data as quizAttempts, sent as a file so it lands in a spreadsheet.
 async function exportAttempts(req, res, next) {
   try {
@@ -96,4 +104,5 @@ module.exports = {
   myProgress,
   quizAttempts,
   exportAttempts,
+  analysis,
 };
