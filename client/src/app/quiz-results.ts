@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { ApiService, Quiz, QuizAttemptRow } from './api';
+import { ApiService, Quiz, QuizAttemptRow, QuizQuestionStat } from './api';
 import { AuthService } from './auth';
 
 // Instructor view: who took this quiz and what they scored, plus the same
@@ -65,6 +65,20 @@ import { AuthService } from './auth';
               }
             </tbody>
           </table>
+
+          @if (questionStats().length > 0) {
+            <h3>Question breakdown</h3>
+            <p class="state">Share of answers that were right, per question.</p>
+            <ul class="breakdown">
+              @for (stat of questionStats(); track stat.index) {
+                <li>
+                  <div class="breakdown__text">{{ stat.index + 1 }}. {{ stat.text }}</div>
+                  <div class="bar"><span [style.width.%]="stat.percent"></span></div>
+                  <div class="breakdown__num">{{ stat.percent }}% <small>({{ stat.correct }}/{{ stat.answered }})</small></div>
+                </li>
+              }
+            </ul>
+          }
         }
       }
     </section>
@@ -144,6 +158,18 @@ import { AuthService } from './auth';
       padding: 0.5rem 0.4rem;
       border-bottom: 1px solid #eee;
     }
+    h3 { margin: 2rem 0 0.2rem; font-size: 1.1rem; }
+    .breakdown { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.7rem; }
+    .breakdown li { display: grid; grid-template-columns: 1fr 6rem 5rem; gap: 0.8rem; align-items: center; font-size: 0.95rem; }
+    .breakdown__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar { height: 0.5rem; border-radius: 999px; background: #eee; overflow: hidden; }
+    .bar span { display: block; height: 100%; background: #2f5d50; }
+    .breakdown__num { text-align: right; font-variant-numeric: tabular-nums; }
+    .breakdown__num small { color: var(--muted); }
+    @media (max-width: 34rem) {
+      .breakdown li { grid-template-columns: 1fr 4rem; }
+      .breakdown__text { grid-column: 1 / -1; white-space: normal; }
+    }
   `,
 })
 export class QuizResults implements OnInit {
@@ -155,6 +181,7 @@ export class QuizResults implements OnInit {
   protected readonly attempts = signal<QuizAttemptRow[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
+  protected readonly questionStats = signal<QuizQuestionStat[]>([]);
   protected readonly exporting = signal(false);
   protected readonly exportError = signal<string | null>(null);
 
@@ -193,11 +220,20 @@ export class QuizResults implements OnInit {
       next: (result) => {
         this.attempts.set(result.attempts);
         this.loading.set(false);
+        this.loadBreakdown(quizId);
       },
       error: () => {
         this.error.set('Only the instructor who owns this quiz can see its results.');
         this.loading.set(false);
       },
+    });
+  }
+
+  // The breakdown is a bonus: if it fails, the attempts table still stands.
+  private loadBreakdown(quizId: string): void {
+    this.api.getQuizAnalysis(quizId).subscribe({
+      next: (analysis) => this.questionStats.set(analysis.questions),
+      error: () => this.questionStats.set([]),
     });
   }
 

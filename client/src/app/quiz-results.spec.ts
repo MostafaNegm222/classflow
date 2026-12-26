@@ -63,11 +63,23 @@ describe('QuizResults', () => {
         { _id: 'a2', user: { name: 'Ali', slug: 'ali' }, correct: 6, total: 10, scorePercent: 60, createdAt: '2026-12-21T10:00:00.000Z' },
       ],
     });
+    http.expectOne((r) => r.url.endsWith('/quizzes/q1/analysis')).flush({
+      quizId: 'q1',
+      title: 'HTML Basics',
+      attempts: 2,
+      questions: [
+        { index: 0, text: 'Which one is a string?', type: 'single', answered: 2, correct: 1, percent: 50 },
+        { index: 1, text: 'Which are arrays?', type: 'multiple', answered: 2, correct: 2, percent: 100 },
+      ],
+    });
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('HTML Basics');
     expect(text).toContain('75%');
+    expect(text).toContain('Question breakdown');
+    expect(text).toContain('1. Which one is a string?');
+    expect(text).toContain('50%');
     const rows = fixture.nativeElement.querySelectorAll('tbody tr');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('Mona Ali');
@@ -81,6 +93,9 @@ describe('QuizResults', () => {
     fixture.detectChanges();
     http.expectOne((r) => r.url.endsWith('/quizzes/html-basics')).flush(quiz);
     http.expectOne((r) => r.url.endsWith('/quizzes/q1/attempts')).flush({ count: 0, attempts: [] });
+    http
+      .expectOne((r) => r.url.endsWith('/quizzes/q1/analysis'))
+      .flush({ quizId: 'q1', title: 'HTML Basics', attempts: 0, questions: [] });
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Nobody has taken this quiz yet');
@@ -101,6 +116,25 @@ describe('QuizResults', () => {
     expect(fixture.nativeElement.textContent).toContain('Only the instructor who owns this quiz');
   });
 
+  it('keeps the attempts table when the breakdown request fails', () => {
+    signIn();
+    const fixture = TestBed.createComponent(QuizResults);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url.endsWith('/quizzes/html-basics')).flush(quiz);
+    http.expectOne((r) => r.url.endsWith('/quizzes/q1/attempts')).flush({
+      count: 1,
+      attempts: [
+        { _id: 'a1', user: { name: 'Mona', slug: 'mona' }, correct: 10, total: 10, scorePercent: 100, createdAt: '2026-12-20T10:00:00.000Z' },
+      ],
+    });
+    http.expectOne((r) => r.url.endsWith('/quizzes/q1/analysis')).flush({ message: 'boom' }, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Mona');
+    expect(text).not.toContain('Question breakdown');
+  });
+
   it('asks the server for the csv and hands the blob to the browser', () => {
     signIn();
     const createObjectURL = vi.fn(() => 'blob:quiz');
@@ -116,6 +150,9 @@ describe('QuizResults', () => {
         { _id: 'a1', user: { name: 'Mona', slug: 'mona' }, correct: 10, total: 10, scorePercent: 100, createdAt: '2026-12-20T10:00:00.000Z' },
       ],
     });
+    http
+      .expectOne((r) => r.url.endsWith('/quizzes/q1/analysis'))
+      .flush({ quizId: 'q1', title: 'HTML Basics', attempts: 1, questions: [] });
     fixture.detectChanges();
 
     const button: HTMLButtonElement = fixture.nativeElement.querySelector('button.export');

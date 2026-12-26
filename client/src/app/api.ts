@@ -34,6 +34,22 @@ export interface QuizAttemptRow {
   createdAt: string;
 }
 
+export interface QuizQuestionStat {
+  index: number;
+  text: string;
+  type: QuestionType;
+  answered: number;
+  correct: number;
+  percent: number;
+}
+
+export interface QuizAnalysis {
+  quizId: string;
+  title: string;
+  attempts: number;
+  questions: QuizQuestionStat[];
+}
+
 export interface QuizAttemptList {
   count: number;
   attempts: QuizAttemptRow[];
@@ -224,6 +240,11 @@ export class ApiService {
   // Instructor view of one quiz: everyone's attempts, newest first.
   getQuizAttempts(quizId: string): Observable<QuizAttemptList> {
     return this.http.get<QuizAttemptList>(`${API_URL}/quizzes/${quizId}/attempts`, { headers: this.authHeaders });
+  }
+
+  // Per-question accuracy for the instructor who owns the quiz.
+  getQuizAnalysis(quizId: string): Observable<QuizAnalysis> {
+    return this.http.get<QuizAnalysis>(`${API_URL}/quizzes/${quizId}/analysis`, { headers: this.authHeaders });
   }
 
   // The same rows as a CSV file. The server owns the escaping and the filename.
