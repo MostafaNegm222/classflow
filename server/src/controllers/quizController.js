@@ -73,4 +73,36 @@ async function quizAttempts(req, res, next) {
   }
 }
 
-module.exports = { list, getBySlug, create, update, remove, grade, myAttempts, myProgress, quizAttempts };
+async function analysis(req, res, next) {
+  try {
+    res.json(await quizService.analyzeQuizAttempts(req.user.id, req.params.id));
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Same data as quizAttempts, sent as a file so it lands in a spreadsheet.
+async function exportAttempts(req, res, next) {
+  try {
+    const { filename, csv } = await quizService.exportQuizAttemptsCsv(req.user.id, req.params.id);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.send(csv);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = {
+  list,
+  getBySlug,
+  create,
+  update,
+  remove,
+  grade,
+  myAttempts,
+  myProgress,
+  quizAttempts,
+  exportAttempts,
+  analysis,
+};

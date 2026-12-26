@@ -19,6 +19,9 @@ import { AuthService, authErrorMessage } from './auth';
         @if (q.instructor?.slug) {
           <a class="byline" [routerLink]="['/instructors', q.instructor?.slug]">About the instructor</a>
         }
+        @if (ownsQuiz()) {
+          <a class="byline" [routerLink]="['/quizzes', q.slug, 'results']">Results and CSV export</a>
+        }
       </header>
 
       @if (result(); as r) {
@@ -436,6 +439,14 @@ export class QuizDetail implements OnInit {
   protected readonly result = signal<GradeResult | null>(null);
   protected readonly submitting = signal(false);
   protected readonly submitError = signal<string | null>(null);
+
+  // Only the instructor who owns the quiz sees the results link; the server
+  // checks the same thing again when the page asks for the attempts.
+  protected readonly ownsQuiz = computed(() => {
+    const quiz = this.quiz();
+    const user = this.auth.user();
+    return Boolean(quiz?.instructor?.slug && user?.slug && quiz.instructor.slug === user.slug);
+  });
 
   protected readonly allAnswered = computed(() => {
     const picked = this.answers();
