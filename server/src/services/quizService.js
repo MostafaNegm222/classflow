@@ -208,6 +208,33 @@ async function listQuizAttemptsForOwner(userId, quizId) {
   return { count: attempts.length, attempts };
 }
 
+// Per-question accuracy, so an instructor can see which questions the class
+// actually missed instead of only the total scores.
+async function analyzeQuizAttempts(userId, quizId) {
+  const { quiz } = await ownQuizWithProfile(userId, quizId);
+  const attempts = await attemptsFor(quiz._id);
+  const questions = (quiz.questions || []).map((question, index) => {
+    let answered = 0;
+    let correct = 0;
+    for (const attempt of attempts) {
+      const answer = (attempt.answers || [])[index];
+      const given = Array.isArray(answer) ? answer.length > 0 : answer !== undefined && answer !== null && answer !== "";
+      if (!given) continue;
+      answered += 1;
+      if (isCorrect(question, answer)) correct += 1;
+    }
+    return {
+      index,
+      text: question.text,
+      type: question.type || "single",
+      answered,
+      correct,
+      percent: answered === 0 ? 0 : Math.round((correct / answered) * 100),
+    };
+  });
+  return { quizId: quiz._id, title: quiz.title, attempts: attempts.length, questions };
+}
+
 // The same attempts as a spreadsheet an instructor can open, with the header
 // row spelled out in words rather than in the app's internal field names.
 async function exportQuizAttemptsCsv(userId, quizId) {
@@ -239,4 +266,5 @@ module.exports = {
   myProgress,
   listQuizAttemptsForOwner,
   exportQuizAttemptsCsv,
+  analyzeQuizAttempts,
 };
